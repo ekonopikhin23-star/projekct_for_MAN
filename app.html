@@ -1304,161 +1304,81 @@ function mapEd(i){
 
 
 
-/* ---------- Майстерня на GitHub: пакети лежать у workshop/packs, список збирає GitHub Actions ---------- */
+/* ---------- Майстерня через Supabase ---------- */
 
 const S=$("#shop"),ss=s=>S.querySelector(s);
-
-const REPO=(()=>{const m=document.querySelector('meta[name=repo]');if(m&&m.content&&!/^OWNER\//.test(m.content))return m.content;
-
-  if(location.hostname.endsWith(".github.io"))return location.hostname.split(".")[0]+"/"+(location.pathname.split("/")[1]||location.hostname);return null})();
-
-let PK=[],SF={q:"",kind:"all",sort:"new"};
-
+let PK=[],SF={q:"",kind:"all",sort:"new"},packsApiPromise;
+const getPacksApi=()=>packsApiPromise||(packsApiPromise=import("./supabase-client.js").then(m=>m.packsApi));
 const hash=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7).toString(36);
-
 const okc=c=>/^#[0-9a-f]{6}$/i.test(c)?c:"#1c7ed6";
-
 const entOf=d=>d&&d.format=="quiz-geo-pack"&&(d.kind=="theme"||d.kind=="map")&&typeof d.title=="string"?{title:d.title,icon:d.icon,color:d.color,kind:d.kind,n:d.kind=="map"?(d.map||[]).length:((d.theme||{}).qs||[]).length,desc:d.desc||"",author:d.author||"",ts:+d.ts||0}:null;
 
-async function loadIndex(){
-
-  try{const r=await fetch("workshop/index.json",{cache:"no-cache"});if(r.ok){const j=await r.json();return(j.packs||[]).filter(p=>p&&typeof p.file=="string")}}catch(e){}
-
-  if(!REPO)throw new Error("index.json не знайдено");
-
-  const r=await fetch(`https://api.github.com/repos/${REPO}/contents/workshop/packs`);
-
-  if(!r.ok)throw new Error(`index.json не знайдено, GitHub відповів ${r.status}`);
-
-  const files=(await r.json()).filter(f=>/\.json$/i.test(f.name)).slice(0,40),out=[];
-
-  await Promise.all(files.map(async f=>{try{const e=entOf(await(await fetch(f.download_url)).json());if(e)out.push({...e,file:f.name,url:f.download_url})}catch(x){}}));
-
-  return out;
-
-}
-
 async function showShop(msg){
-
-  S.innerHTML=`<h2>🛠 Майстерня</h2><p class="sub">Теми квізів і питання на карті від спільноти. Опублікований пакет з'являється тут після перевірки на GitHub.</p>
-
+  S.innerHTML=`<h2>🛠 Майстерня</h2><p class="sub">Теми квізів і питання на карті зберігаються в Supabase. Опубліковані пакети доступні спільноті після модерації.</p>
   <div class="toolbar"><input type="text" id="sq" placeholder="Пошук" value="${esc(SF.q)}" aria-label="Пошук"><select id="sk" aria-label="Тип"><option value="all">Усе</option><option value="theme">Теми квізів</option><option value="map">Питання на карті</option></select><select id="so" aria-label="Сортування"><option value="new">Нові</option><option value="az">За назвою</option></select><button class="btn ghost sm" id="sr">↻ Оновити</button></div>
-
   <div class="res fm" role="status"></div><div class="shopgrid" id="pg">Завантаження…</div><div id="pubbox"></div>`;
-
   ss("#sk").value=SF.kind;ss("#so").value=SF.sort;ss(".fm").textContent=msg||"";
-
   ss("#sq").oninput=e=>{SF.q=e.target.value;grid()};ss("#sk").onchange=e=>{SF.kind=e.target.value;grid()};ss("#so").onchange=e=>{SF.sort=e.target.value;grid()};
-
   ss("#sr").onclick=()=>showShop();
-
-  try{PK=await loadIndex()}
-
-  catch(e){PK=[];ss("#pg").textContent=`Не вдалося завантажити майстерню (${e.message}). Відкрийте сайт за адресою GitHub Pages і перевірте, що в репозиторії є папка workshop/packs.`;pubForm();return}
-
-  grid();pubForm();
-
+  try{
+    const api=await getPacksApi(),rows=await api.getMine();
+    PK=rows.map(row=>{const p=entOf(row.data);return p?{...p,id:row.id,status:row.status,author:row.profiles?.username||row.profiles?.github_login||p.author,ts:row.created_at?new Date(row.created_at).getTime():p.ts,data:row.data}:null}).filter(Boolean);
+    grid();pubForm();
+  }catch(e){
+    PK=[];ss("#pg").textContent="Не вдалося завантажити пакети із Supabase: "+(e.message||"невідома помилка")+". Перевірте, чи створено таблиці з файлу supabase/schema.sql та чи налаштовані RLS-політики.";
+    pubForm();
+  }
 }
 
 function grid(){
-
   const g=ss("#pg");if(!g)return;const q=SF.q.trim().toLowerCase();
-
   const L=PK.filter(p=>(SF.kind=="all"||p.kind==SF.kind)&&(!q||`${p.title} ${p.desc||""} ${p.author||""}`.toLowerCase().includes(q)));
-
   L.sort((a,b)=>SF.sort=="az"?String(a.title).localeCompare(String(b.title),"uk"):(b.ts||0)-(a.ts||0));
-
-  if(!L.length){g.textContent=PK.length?"Нічого не знайдено.":"Тут поки порожньо. Опублікуйте першу тему!";return}
-
-  g.innerHTML=L.map((p,i)=>{const au=/^[A-Za-z0-9-]{1,39}$/.test(p.author||"")?p.author:"";
-
+  if(!L.length){g.textContent=PK.length?"Нічого не знайдено.":"Поки що пакетів немає. Створіть власну тему або питання на карті й опублікуйте їх!";return}
+  g.innerHTML=L.map((p,i)=>{const status=p.status=="approved"?"Опубліковано":p.status=="rejected"?"Відхилено":"На модерації";
     return `<article class="pack" style="--c:${okc(p.color)}"><div class="ph">${esc(String(p.icon||"📚").slice(0,8))}</div>
-
-    <div class="pb"><b>${esc(String(p.title||"Без назви").slice(0,40))}</b><small>${p.kind=="map"?"Питання на карті":"Тема квізу"} · ${+p.n||0} пит.${au?` · <a href="https://github.com/${au}" target="_blank" rel="noopener noreferrer">@${au}</a>`:""}</small><p>${esc(String(p.desc||"").slice(0,120))}</p></div>
-
+    <div class="pb"><b>${esc(String(p.title||"Без назви").slice(0,40))}</b><small>${p.kind=="map"?"Питання на карті":"Тема квізу"} · ${+p.n||0} пит. · ${status}${p.author?" · "+esc(p.author):""}</small><p>${esc(String(p.desc||"").slice(0,120))}</p></div>
     <div class="pa"><button class="btn sm" data-a="${i}">＋ Додати до моїх</button></div></article>`}).join("");
-
-  g.onclick=async e=>{const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const p=L[+b.dataset.a];b.disabled=true;
-
-    try{const r=await fetch(p.url||"workshop/packs/"+encodeURIComponent(p.file));if(!r.ok)throw 0;addPack(await r.json())}
-
-    catch(er){ss(".fm").textContent="Не вдалося завантажити пакет."}
-
-    b.disabled=false};
-
+  g.onclick=e=>{const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const p=L[+b.dataset.a];addPack(p.data);};
 }
 
 function addPack(d){
-
+  if(!d||d.format!="quiz-geo-pack"){ss(".fm").textContent="Формат пакета не підтримується.";return}
   let o;
-
   if(d.kind=="theme"&&d.theme){const t={...d.theme};let nm=String(t.name||"Тема").slice(0,30),i=2;const base=nm;while(C.some(c=>c.name==nm))nm=`${base} (${i++})`;t.name=nm;o={themes:[t]}}
-
-  else o={map:d.map};
-
+  else if(d.kind=="map"&&Array.isArray(d.map))o={map:d.map};
+  else {ss(".fm").textContent="У пакеті немає даних для імпорту.";return}
   ss(".fm").textContent=importData(JSON.stringify(o))+" Знайдете їх у «Квізі» або «Де це?».";
-
 }
 
 function pubForm(){
-
   const b=ss("#pubbox");if(!b)return;
-
   const opts=[...C.map((t,i)=>`<option value="t:${i}">Тема: ${esc(t.name)} (${t.qs.length})</option>`),...(CM.length?[`<option value="m">Мої питання на карті (${CM.length})</option>`]:[])];
-
-  b.innerHTML='<h2 style="margin-top:24px">Опублікувати своє</h2>'+(opts.length?`<p class="sub">Сайт підготує файл, а ви надішлете його на GitHub: після перевірки пакет з'явиться в майстерні.</p>
-
-  <div class="pubf"><select id="pt" aria-label="Що публікувати">${opts.join("")}</select><input type="text" id="ptl" maxlength="40" placeholder="Назва в майстерні"><input type="text" id="pd" maxlength="120" placeholder="Короткий опис"><input type="text" id="pa" maxlength="39" placeholder="Ваш нік на GitHub (необов'язково)"><button class="btn" id="pp">Підготувати файл</button></div><div class="fx"></div><div id="steps"></div>`
-
+  b.innerHTML='<h2 style="margin-top:24px">Опублікувати своє</h2>'+(opts.length?`<p class="sub">Пакет буде збережено у Supabase зі статусом «На модерації». Після схвалення він стане доступним іншим користувачам.</p>
+  <div class="pubf"><select id="pt" aria-label="Що публікувати">${opts.join("")}</select><input type="text" id="ptl" maxlength="40" placeholder="Назва в майстерні"><input type="text" id="pd" maxlength="120" placeholder="Короткий опис"><button class="btn" id="pp">Опублікувати в Supabase</button></div><div id="steps"></div>`
   :'<p class="sub">Спочатку створіть власну тему в «Квізі» або питання на карті в «Де це?».</p>');
-
   if(!opts.length)return;
-
   const sync=()=>{const v=ss("#pt").value;ss("#ptl").value=v=="m"?"Питання на карті":C[+v.slice(2)].name};
-
   ss("#pt").onchange=sync;sync();
-
-  try{ss("#pa").value=localStorage.getItem("ghUser")||""}catch(e){}
-
   ss("#pp").onclick=async()=>{
-
-    const v=ss("#pt").value,title=(ss("#ptl").value.trim()||"Без назви").slice(0,40),desc=ss("#pd").value.trim().slice(0,120),au=ss("#pa").value.trim();
-
-    if(au&&!/^[A-Za-z0-9-]{1,39}$/.test(au)){ss(".fm").textContent="Нік GitHub: лише латинські літери, цифри й дефіс.";return}
-
-    try{localStorage.setItem("ghUser",au)}catch(e){}
-
+    const btn=ss("#pp");btn.disabled=true;
+    const v=ss("#pt").value,title=(ss("#ptl").value.trim()||"Без назви").slice(0,40),desc=ss("#pd").value.trim().slice(0,120);
     let pack=v=="m"?{kind:"map",icon:"📍",color:"#0c8599",n:CM.length,map:CM}:(t=>({kind:"theme",icon:t.icon,color:t.color,n:t.qs.length,theme:t}))(C[+v.slice(2)]);
-
-    pack={format:"quiz-geo-pack",v:1,...pack,title,desc,...(au?{author:au}:{}),ts:Date.now()};
-
-    const sz=o=>new Blob([JSON.stringify(o)]).size;let note="";
-
-    if(sz(pack)>600000){if(pack.kind=="theme"){pack.theme={...pack.theme,qs:pack.theme.qs.map(q=>({q:q.q,o:q.o}))};note=" Малюнки не включено: пакет був завеликий."}
-
-      if(sz(pack)>600000){ss(".fm").textContent="Пакет завеликий для майстерні.";return}}
-
-    const fn=`${(title.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"pack").slice(0,40)}-${hash(title+Date.now())}.json`;
-
-    const m=await saveFile(fn,JSON.stringify(pack,null,1),ss(".fx"));
-
-    ss(".fm").textContent=(m||"")+note;
-
-    const json=JSON.stringify(pack),enc=encodeURIComponent(json),base=REPO?`https://github.com/${REPO}/new/main/workshop/packs?filename=${encodeURIComponent(fn)}`:"",direct=base&&enc.length<6000;
-
-    ss("#steps").innerHTML=`<ol class="steps"><li>Файл <b>${esc(fn)}</b> збережено на вашому пристрої (про всяк випадок).</li>
-
-    <li>${!base?"Відкрийте репозиторій сайту на GitHub: Add file → Create new file у папці workshop/packs.":direct?`Натисніть <a href="${base}&value=${enc}" target="_blank" rel="noopener noreferrer">«Відкрити на GitHub»</a>: назва й вміст файлу вже заповнені.`:`<button class="btn ghost sm" id="cp">Скопіювати вміст файлу</button> і відкрийте <a href="${base}" target="_blank" rel="noopener noreferrer">GitHub</a>, вставте вміст у поле редактора.`}</li>
-
-    <li>Унизу натисніть «Commit changes…», потім «Propose changes» і «Create pull request». GitHub сам створить вашу копію репозиторію.</li><li>Власник репозиторію перевіряє пакет, і після схвалення він з'являється тут.</li></ol>`;
-
-    const cp=ss("#cp");if(cp)cp.onclick=async()=>{const t=JSON.stringify(pack,null,1);try{await navigator.clipboard.writeText(t);ss(".fm").textContent="Вміст скопійовано."}catch(e){ss(".fx").innerHTML=`<div class="f"><label>Скопіюйте цей текст:</label><textarea rows="5" readonly>${esc(t)}</textarea></div>`}};
-
+    pack={format:"quiz-geo-pack",v:1,...pack,title,desc,ts:Date.now()};
+    const size=new Blob([JSON.stringify(pack)]).size;
+    if(size>600000){ss(".fm").textContent="Пакет завеликий для збереження (максимум 600 КБ).";btn.disabled=false;return}
+    try{
+      const api=await getPacksApi();
+      await api.create({title,description:desc,icon:pack.icon,color:pack.color,kind:pack.kind,question_count:pack.n,data:pack,status:"pending"});
+      ss(".fm").textContent="Готово! Пакет збережено в Supabase і надіслано на модерацію.";
+      ss("#steps").textContent="Після схвалення пакет з’явиться в загальному каталозі майстерні.";
+      await showShop("Пакет успішно опубліковано.");
+    }catch(e){
+      ss(".fm").textContent=e.message=="Не авторизований"?"Щоб публікувати пакети, увійдіть у свій акаунт.":"Не вдалося зберегти пакет у Supabase: "+(e.message||"невідома помилка");
+      btn.disabled=false;
+    }
   };
-
 }
-
-
 
 /* ---------- Вкладки і вигляд сайту ---------- */
 
