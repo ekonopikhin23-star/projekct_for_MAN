@@ -31,7 +31,7 @@ export const packsApi = {
   async getMine() {
     const { data, error } = await supabase
       .from('packs')
-      .select('*')
+      .select('*, profiles:author_id (username, github_login, avatar_url)')
       .order('created_at', { ascending: false });
     if (error) throw error;
     return data || [];
