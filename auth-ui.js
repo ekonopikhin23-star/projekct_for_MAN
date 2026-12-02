@@ -10,11 +10,13 @@ export async function initAuth() {
   const { data: { subscription } } = authApi.onAuthStateChange(async (event, session) => {
     currentUser = session?.user ?? null;
     currentProfile = currentUser ? await authApi.getProfile(currentUser.id).catch(() => null) : null;
+    if (currentProfile?.banned) { currentUser = null; currentProfile = null; await supabase.auth.signOut(); alert('Ваш обліковий запис заблоковано адміністрацією.'); }
     emit(); updateHeader();
   });
   const { data: { user } } = await supabase.auth.getUser();
   currentUser = user;
   currentProfile = user ? await authApi.getProfile(user.id).catch(() => null) : null;
+  if (currentProfile?.banned) { currentUser = null; currentProfile = null; await supabase.auth.signOut(); alert('Ваш обліковий запис заблоковано адміністрацією.'); }
   updateHeader();
   return () => subscription.unsubscribe();
 }
