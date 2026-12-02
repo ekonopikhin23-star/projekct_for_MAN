@@ -15,7 +15,7 @@ create table if not exists public.profiles (
   username     text check (username is null or char_length(username) between 2 and 30),
   github_login text check (github_login is null or char_length(github_login) <= 39),
   avatar_url   text,
-  role         text not null default 'user' check (role in ('user', 'moderator', 'admin')),
+  role         text not null default 'user' check (role in ('user', 'moderator', 'admin')),\n  banned       boolean not null default false,\n  banned_at    timestamptz,\n  banned_reason text,
   created_at   timestamptz not null default now()
 );
 
@@ -34,7 +34,7 @@ create table if not exists public.packs (
   created_at       timestamptz not null default now()
 );
 
-create index if not exists packs_status_created_idx on public.packs (status, created_at);
+alter table public.profiles add column if not exists banned boolean not null default false;\nalter table public.profiles add column if not exists banned_at timestamptz;\nalter table public.profiles add column if not exists banned_reason text;\n\ncreate index if not exists packs_status_created_idx on public.packs (status, created_at);
 
 create table if not exists public.pack_likes (
   id         uuid primary key default gen_random_uuid(),
@@ -133,7 +133,7 @@ create policy "packs_select" on public.packs
 drop policy if exists "packs_insert_own" on public.packs;
 create policy "packs_insert_own" on public.packs
   for insert to authenticated
-  with check (author_id = auth.uid() and status = 'pending');
+  with check (author_id = auth.uid() and status = 'pending' and not exists (select 1 from public.profiles where id = auth.uid() and banned));
 
 -- Автор може правити свій пакет, поки той не схвалений; після правки він знову pending.
 drop policy if exists "packs_update_own_unapproved" on public.packs;
@@ -160,7 +160,7 @@ create policy "likes_select_own" on public.pack_likes
 
 drop policy if exists "likes_insert_own" on public.pack_likes;
 create policy "likes_insert_own" on public.pack_likes
-  for insert to authenticated with check (user_id = auth.uid());
+  for insert to authenticated with check (user_id = auth.uid() and not exists (select 1 from public.profiles where id = auth.uid() and banned));
 
 drop policy if exists "likes_delete_own" on public.pack_likes;
 create policy "likes_delete_own" on public.pack_likes
