@@ -15,7 +15,10 @@ create table if not exists public.profiles (
   username     text check (username is null or char_length(username) between 2 and 30),
   github_login text check (github_login is null or char_length(github_login) <= 39),
   avatar_url   text,
-  role         text not null default 'user' check (role in ('user', 'moderator', 'admin')),\n  banned       boolean not null default false,\n  banned_at    timestamptz,\n  banned_reason text,
+  role         text not null default 'user' check (role in ('user', 'moderator', 'admin')),
+  banned       boolean not null default false,
+  banned_at    timestamptz,
+  banned_reason text,
   created_at   timestamptz not null default now()
 );
 
@@ -34,7 +37,11 @@ create table if not exists public.packs (
   created_at       timestamptz not null default now()
 );
 
-alter table public.profiles add column if not exists banned boolean not null default false;\nalter table public.profiles add column if not exists banned_at timestamptz;\nalter table public.profiles add column if not exists banned_reason text;\n\ncreate index if not exists packs_status_created_idx on public.packs (status, created_at);
+alter table public.profiles add column if not exists banned boolean not null default false;
+alter table public.profiles add column if not exists banned_at timestamptz;
+alter table public.profiles add column if not exists banned_reason text;
+
+create index if not exists packs_status_created_idx on public.packs (status, created_at);
 
 create table if not exists public.pack_likes (
   id         uuid primary key default gen_random_uuid(),
@@ -95,8 +102,11 @@ returns trigger
 language plpgsql
 as $$
 begin
-  if new.role is distinct from old.role and auth.uid() is not null and not public.is_admin() then
-    raise exception 'Змінювати роль може лише адміністратор';
+  if auth.uid() is not null and not public.is_admin() then
+    if new.role is distinct from old.role then raise exception 'Змінювати роль може лише адміністратор'; end if;
+    if new.banned is distinct from old.banned or new.banned_at is distinct from old.banned_at or new.banned_reason is distinct from old.banned_reason then
+      raise exception 'Блокувати та розблоковувати користувачів може лише адміністратор';
+    end if;
   end if;
   return new;
 end;
@@ -122,7 +132,11 @@ create policy "profiles_select_all" on public.profiles
 
 drop policy if exists "profiles_update_own" on public.profiles;
 create policy "profiles_update_own" on public.profiles
-  for update using (id = auth.uid()) with check (id = auth.uid());
+  for update using (id = auth.uid() and not banned) with check (id = auth.uid() and not banned);
+
+drop policy if exists "profiles_update_admin" on public.profiles;
+create policy "profiles_update_admin" on public.profiles
+  for update to authenticated using (public.is_admin()) with check (public.is_admin());
 
 -- packs: гості бачать лише схвалені пакети; автор бачить свої; модератор бачить усі.
 drop policy if exists "packs_select" on public.packs;
@@ -139,8 +153,8 @@ create policy "packs_insert_own" on public.packs
 drop policy if exists "packs_update_own_unapproved" on public.packs;
 create policy "packs_update_own_unapproved" on public.packs
   for update to authenticated
-  using (author_id = auth.uid() and status in ('pending', 'rejected'))
-  with check (author_id = auth.uid() and status = 'pending');
+  using (author_id = auth.uid() and status in ('pending', 'rejected') and not exists (select 1 from public.profiles where id = auth.uid() and banned))
+  with check (author_id = auth.uid() and status = 'pending' and not exists (select 1 from public.profiles where id = auth.uid() and banned));
 
 -- Модератор і адміністратор схвалюють та відхиляють пакети.
 drop policy if exists "packs_update_moderator" on public.packs;
