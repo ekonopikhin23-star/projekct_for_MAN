@@ -1308,20 +1308,65 @@ function mapEd(i){
 
 const S=$("#shop"),ss=s=>S.querySelector(s);
 let PK=[],SF={q:"",kind:"all",sort:"new"},packsApiPromise;
+let BOOKS=[];try{BOOKS=JSON.parse(localStorage.getItem("schoolBooks")||"[]");if(!Array.isArray(BOOKS))BOOKS=[]}catch(e){BOOKS=[]}
+const saveBooks=()=>{try{localStorage.setItem("schoolBooks",JSON.stringify(BOOKS));return true}catch(e){return false}};
+async function extractBookText(file){
+  if(file.size>15*1024*1024)throw new Error("Файл завеликий. Максимум 15 МБ.");
+  const ext=file.name.toLowerCase().split(".").pop();
+  if(ext==="txt"||ext==="md")return (await file.text()).slice(0,24000);
+  if(ext==="pdf"){
+    const pdfjs=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
+    const data=new Uint8Array(await file.arrayBuffer());
+    const pdf=await pdfjs.getDocument({data}).promise;
+    let out="";
+    for(let i=1;i<=Math.min(pdf.numPages,25)&&out.length<24000;i++){
+      const page=await pdf.getPage(i),content=await page.getTextContent();
+      out+=content.items.map(x=>x.str||"").join(" ")+"\n";
+    }
+    if(!out.trim())throw new Error("У PDF не знайдено тексту. Якщо це скан, спочатку потрібне розпізнавання тексту (OCR).");
+    return out.slice(0,24000);
+  }
+  throw new Error("Підтримуються PDF, TXT та MD.");
+}
+function drawBooks(){
+  const list=ss("#booklist");if(!list)return;
+  list.innerHTML=BOOKS.length?BOOKS.map((b,i)=>`<div class="mi"><span><b>${esc(b.title)}</b><small> · ${esc(b.subject||"Предмет не вказано")} · ${Math.round((b.text||"").length/1000)} тис. символів</small></span><button class="back" data-bookdel="${i}">Видалити</button></div>`).join(""):"<p class='sub'>Книжок ще немає. Додай підручник у PDF або текстовому форматі.</p>";
+  list.querySelectorAll("[data-bookdel]").forEach(b=>b.onclick=()=>{BOOKS.splice(+b.dataset.bookdel,1);saveBooks();drawBooks();drawBookOptions()});
+}
+function drawBookOptions(){
+  const sel=ss("#aibook");if(!sel)return;
+  const old=sel.value;
+  sel.innerHTML='<option value="">Без підручника — за загальними знаннями</option>'+BOOKS.map((b,i)=>`<option value="${i}">${esc(b.title)} — ${esc(b.subject||"Предмет")}</option>`).join("");
+  if([...sel.options].some(o=>o.value===old))sel.value=old;
+}
 const getPacksApi=()=>packsApiPromise||(packsApiPromise=import("./supabase-client.js").then(m=>m.packsApi));
 const hash=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7).toString(36);
 const okc=c=>/^#[0-9a-f]{6}$/i.test(c)?c:"#1c7ed6";
 const entOf=d=>d&&d.format=="quiz-geo-pack"&&(d.kind=="theme"||d.kind=="map")&&typeof d.title=="string"?{title:d.title,icon:d.icon,color:d.color,kind:d.kind,n:d.kind=="map"?(d.map||[]).length:((d.theme||{}).qs||[]).length,desc:d.desc||"",author:d.author||"",ts:+d.ts||0}:null;
 
 async function showShop(msg){
-  S.innerHTML=`<h2>🛠 Майстерня</h2><p class="sub">Теми квізів і питання на карті зберігаються в Supabase. Опубліковані пакети доступні спільноті після модерації.</p>
+  S.innerHTML=`<h2>🛠 Майстерня</h2><p class="sub">Створюй квізи, карти та власну бібліотеку шкільних підручників.</p>
   <div class="toolbar"><input type="text" id="sq" placeholder="Пошук" value="${esc(SF.q)}" aria-label="Пошук"><select id="sk" aria-label="Тип"><option value="all">Усе</option><option value="theme">Теми квізів</option><option value="map">Питання на карті</option></select><select id="so" aria-label="Сортування"><option value="new">Нові</option><option value="az">За назвою</option></select><button class="btn ghost sm" id="sr">↻ Оновити</button></div>
   <section class="stage" style="margin:14px 0">
+    <div class="sh"><b>📚 Мої шкільні підручники</b></div>
+    <p class="sub">Додай підручник у PDF, TXT або MD. Текст із нього зберігатиметься у твоєму браузері й використовуватиметься для генерації квізів.</p>
+    <div class="pubf" style="max-width:100%">
+      <input id="booktitle" type="text" maxlength="100" placeholder="Назва книжки, наприклад Біологія — 8 клас">
+      <input id="booksubject" type="text" maxlength="50" placeholder="Предмет, наприклад Біологія">
+      <label class="f"><span>Файл підручника (PDF, TXT або MD)</span><input id="bookfile" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"></label>
+      <button class="btn" id="booksave">＋ Додати книжку</button>
+      <div class="res" id="bookstatus" role="status"></div>
+    </div>
+    <div id="booklist"></div>
+  </section>
+  <section class="stage" style="margin:14px 0">
     <div class="sh"><b>✨ Створити за допомогою ШІ</b><span>AI</span></div>
-    <p class="sub">Опиши, що потрібно створити. Результат збережеться у твоїх чернетках.</p>
+    <p class="sub">Обери підручник і напиши, за якою темою створити квіз. Наприклад: «Створи квіз по темі 4 з біології».</p>
     <div class="pubf" style="max-width:100%">
       <select id="aikind" aria-label="Тип матеріалу"><option value="theme">🧠 Квіз</option><option value="map">📍 Карта</option></select>
-      <textarea id="aitopic" rows="3" maxlength="500" placeholder="Наприклад: Створи квіз про будову клітини для учнів 8 класу або карту визначних місць Закарпаття"></textarea>
+      <select id="aibook" aria-label="Шкільний підручник"><option value="">Без підручника — за загальними знаннями</option></select>
+      <textarea id="aitopic" rows="3" maxlength="500" placeholder="Наприклад: Створи квіз по темі 4 з біології"></textarea>
       <select id="aicount" aria-label="Кількість елементів"><option value="5">5 запитань / точок</option><option value="10">10 запитань / точок</option><option value="15">15 запитань (лише квіз)</option><option value="20">20 запитань (лише квіз)</option></select>
       <button class="btn" id="aigen">✨ Згенерувати</button>
       <div class="res" id="aistatus" role="status" aria-live="polite"></div>
@@ -1329,6 +1374,23 @@ async function showShop(msg){
   </section>
   <div class="res fm" role="status"></div><div class="shopgrid" id="pg">Завантаження…</div><div id="pubbox"></div>`;
   ss("#sk").value=SF.kind;ss("#so").value=SF.sort;ss(".fm").textContent=msg||"";
+  drawBooks();drawBookOptions();
+  ss("#booksave").onclick=async()=>{
+    const title=ss("#booktitle").value.trim(),subject=ss("#booksubject").value.trim(),file=ss("#bookfile").files[0],status=ss("#bookstatus");
+    if(!title||!file){status.textContent="Вкажи назву книжки та вибери файл.";return}
+    if(BOOKS.length>=8){status.textContent="Можна зберігати до 8 книжок. Видали одну, щоб додати іншу.";return}
+    const btn=ss("#booksave");btn.disabled=true;status.textContent="Читаю текст підручника…";
+    try{
+      const text=await extractBookText(file);
+      if(text.trim().length<100)throw new Error("У файлі замало тексту для створення квізу.");
+      BOOKS.push({title,subject,text,filename:file.name});
+      if(!saveBooks()){BOOKS.pop();throw new Error("Не вистачає місця в сховищі браузера. Спробуй файл меншого розміру.");}
+      ss("#booktitle").value="";ss("#booksubject").value="";ss("#bookfile").value="";
+      drawBooks();drawBookOptions();ss("#aibook").value=String(BOOKS.length-1);
+      status.textContent="Книжку додано! Тепер обери її в генераторі ШІ.";
+    }catch(e){status.textContent=e.message||"Не вдалося прочитати файл."}
+    finally{btn.disabled=false}
+  };
   ss("#aikind").onchange=()=>{const isMap=ss("#aikind").value==="map";ss("#aicount").innerHTML=(isMap?[5,10]:[5,10,15,20]).map(n=>`<option value="${n}">${n} ${isMap?"точок":"запитань"}</option>`).join("");};
   ss("#aigen").onclick=generateWithAI;
   ss("#sq").oninput=e=>{SF.q=e.target.value;grid()};ss("#sk").onchange=e=>{SF.kind=e.target.value;grid()};ss("#so").onchange=e=>{SF.sort=e.target.value;grid()};
@@ -1366,13 +1428,15 @@ function addPack(d){
 
 async function generateWithAI(){
   const btn=ss("#aigen"),msg=ss("#aistatus"),kind=ss("#aikind").value,topic=ss("#aitopic").value.trim(),count=+ss("#aicount").value;
-  if(!topic){msg.textContent="Спочатку введіть тему або опис.";return}
-  btn.disabled=true;msg.textContent="ШІ створює матеріал… Це може зайняти до хвилини.";
+  const selected=ss("#aibook").value,book=selected!==""?BOOKS[Number(selected)]:null;
+  if(!topic){msg.textContent="Спочатку напиши, який квіз потрібно створити.";return}
+  if(book&&kind!=="theme"){msg.textContent="Підручники зараз використовуються для створення квізів. Обери тип «Квіз».";return}
+  btn.disabled=true;msg.textContent=book?"ШІ читає вибраний підручник і готує квіз…":"ШІ створює матеріал… Це може зайняти до хвилини.";
   try{
     const {supabase}=await import("./supabase-client.js");
     const {data:{session}}=await supabase.auth.getSession();
     if(!session){throw new Error("Увійдіть в акаунт, щоб користуватися генератором.")}
-    const {data,error}=await supabase.functions.invoke("generate-content",{body:{kind,topic,count}});
+    const {data,error}=await supabase.functions.invoke("generate-content",{body:{kind,topic,count,bookTitle:book?.title||"",bookSubject:book?.subject||"",bookText:book?.text||""}});
     if(error)throw error;
     if(!data||!data.result)throw new Error(data?.error||"ШІ повернув порожню відповідь.");
     if(kind==="theme"){
@@ -1397,6 +1461,7 @@ async function generateWithAI(){
       saveM();msg.textContent="Карту створено! Перевір точки у вкладці «Де це?», за потреби відредагуй їх і опублікуй із майстерні.";
     }
     ss("#aitopic").value="";
+    if(book)msg.textContent="Квіз за підручником «"+book.title+"» створено й збережено у твоїх темах.";
   }catch(e){
     console.error("AI generation:",e);
     msg.textContent="Не вдалося створити матеріал: "+(e.message||"перевірте налаштування Supabase та API-ключ.");
