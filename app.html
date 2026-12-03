@@ -1313,21 +1313,33 @@ const saveBooks=()=>{try{localStorage.setItem("schoolBooks",JSON.stringify(BOOKS
 async function extractBookText(file){
   if(file.size>15*1024*1024)throw new Error("Файл завеликий. Максимум 15 МБ.");
   const ext=file.name.toLowerCase().split(".").pop();
-  if(ext==="txt"||ext==="md")return (await file.text()).slice(0,24000);
+  if(ext==="txt"||ext==="md")return (await file.text()).slice(0,120000);
   if(ext==="pdf"){
     const pdfjs=await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs");
     pdfjs.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs";
     const data=new Uint8Array(await file.arrayBuffer());
     const pdf=await pdfjs.getDocument({data}).promise;
     let out="";
-    for(let i=1;i<=Math.min(pdf.numPages,25)&&out.length<24000;i++){
+    for(let i=1;i<=pdf.numPages&&out.length<120000;i++){
       const page=await pdf.getPage(i),content=await page.getTextContent();
       out+=content.items.map(x=>x.str||"").join(" ")+"\n";
     }
     if(!out.trim())throw new Error("У PDF не знайдено тексту. Якщо це скан, спочатку потрібне розпізнавання тексту (OCR).");
-    return out.slice(0,24000);
+    return out.slice(0,120000);
   }
   throw new Error("Підтримуються PDF, TXT та MD.");
+}
+function bookExcerpt(book,topic){
+  const text=String(book?.text||"");
+  const m=String(topic||"").match(/(?:тема|параграф|розділ|§)\s*№?\s*(\d+)/i);
+  if(m){
+    const n=m[1],patterns=[
+      new RegExp("(?:тема|розділ|параграф)\\s*№?\\s*"+n+"\\b","i"),
+      new RegExp("§\\s*"+n+"\\b","i")
+    ];
+    for(const re of patterns){const hit=re.exec(text);if(hit)return text.slice(Math.max(0,hit.index-250),hit.index+24000)}
+  }
+  return text.slice(0,24000);
 }
 function drawBooks(){
   const list=ss("#booklist");if(!list)return;
@@ -1436,7 +1448,7 @@ async function generateWithAI(){
     const {supabase}=await import("./supabase-client.js");
     const {data:{session}}=await supabase.auth.getSession();
     if(!session){throw new Error("Увійдіть в акаунт, щоб користуватися генератором.")}
-    const {data,error}=await supabase.functions.invoke("generate-content",{body:{kind,topic,count,bookTitle:book?.title||"",bookSubject:book?.subject||"",bookText:book?.text||""}});
+    const {data,error}=await supabase.functions.invoke("generate-content",{body:{kind,topic,count,bookTitle:book?.title||"",bookSubject:book?.subject||"",bookText:book?bookExcerpt(book,topic):""}});
     if(error)throw error;
     if(!data||!data.result)throw new Error(data?.error||"ШІ повернув порожню відповідь.");
     if(kind==="theme"){
