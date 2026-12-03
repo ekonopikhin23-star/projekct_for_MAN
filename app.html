@@ -1316,8 +1316,20 @@ const entOf=d=>d&&d.format=="quiz-geo-pack"&&(d.kind=="theme"||d.kind=="map")&&t
 async function showShop(msg){
   S.innerHTML=`<h2>🛠 Майстерня</h2><p class="sub">Теми квізів і питання на карті зберігаються в Supabase. Опубліковані пакети доступні спільноті після модерації.</p>
   <div class="toolbar"><input type="text" id="sq" placeholder="Пошук" value="${esc(SF.q)}" aria-label="Пошук"><select id="sk" aria-label="Тип"><option value="all">Усе</option><option value="theme">Теми квізів</option><option value="map">Питання на карті</option></select><select id="so" aria-label="Сортування"><option value="new">Нові</option><option value="az">За назвою</option></select><button class="btn ghost sm" id="sr">↻ Оновити</button></div>
+  <section class="stage" style="margin:14px 0">
+    <div class="sh"><b>✨ Створити за допомогою ШІ</b><span>AI</span></div>
+    <p class="sub">Опиши, що потрібно створити. Результат збережеться у твоїх чернетках.</p>
+    <div class="pubf" style="max-width:100%">
+      <select id="aikind" aria-label="Тип матеріалу"><option value="theme">🧠 Квіз</option><option value="map">📍 Карта</option></select>
+      <textarea id="aitopic" rows="3" maxlength="500" placeholder="Наприклад: Створи квіз про будову клітини для учнів 8 класу або карту визначних місць Закарпаття"></textarea>
+      <select id="aicount" aria-label="Кількість елементів"><option value="5">5 запитань / точок</option><option value="10">10 запитань / точок</option><option value="15">15 запитань (лише квіз)</option><option value="20">20 запитань (лише квіз)</option></select>
+      <button class="btn" id="aigen">✨ Згенерувати</button>
+      <div class="res" id="aistatus" role="status" aria-live="polite"></div>
+    </div>
+  </section>
   <div class="res fm" role="status"></div><div class="shopgrid" id="pg">Завантаження…</div><div id="pubbox"></div>`;
   ss("#sk").value=SF.kind;ss("#so").value=SF.sort;ss(".fm").textContent=msg||"";
+  ss("#aigen").onclick=generateWithAI;
   ss("#sq").oninput=e=>{SF.q=e.target.value;grid()};ss("#sk").onchange=e=>{SF.kind=e.target.value;grid()};ss("#so").onchange=e=>{SF.sort=e.target.value;grid()};
   ss("#sr").onclick=()=>showShop();
   try{
@@ -1349,6 +1361,45 @@ function addPack(d){
   else if(d.kind=="map"&&Array.isArray(d.map))o={map:d.map};
   else {ss(".fm").textContent="У пакеті немає даних для імпорту.";return}
   ss(".fm").textContent=importData(JSON.stringify(o))+" Знайдете їх у «Квізі» або «Де це?».";
+}
+
+async function generateWithAI(){
+  const btn=ss("#aigen"),msg=ss("#aistatus"),kind=ss("#aikind").value,topic=ss("#aitopic").value.trim(),count=+ss("#aicount").value;
+  if(!topic){msg.textContent="Спочатку введіть тему або опис.";return}
+  btn.disabled=true;msg.textContent="ШІ створює матеріал… Це може зайняти до хвилини.";
+  try{
+    const {supabase}=await import("./supabase-client.js");
+    const {data:{session}}=await supabase.auth.getSession();
+    if(!session){throw new Error("Увійдіть в акаунт, щоб користуватися генератором.")}
+    const {data,error}=await supabase.functions.invoke("generate-content",{body:{kind,topic,count}});
+    if(error)throw error;
+    if(!data||!data.result)throw new Error(data?.error||"ШІ повернув порожню відповідь.");
+    if(kind==="theme"){
+      const t=data.result;
+      if(!t.name||!Array.isArray(t.qs)||t.qs.length<3)throw new Error("ШІ повернув некоректний квіз. Спробуйте ще раз.");
+      const qs=t.qs.map(q=>({q:clean(q.q),o:(q.o||[]).slice(0,4).map(clean)})).filter(q=>q.q&&q.o.length>=2);
+      if(qs.length<3)throw new Error("У квізі замало коректних запитань.");
+      const name=clean(t.name).slice(0,30);
+      const item={name,icon:"🤖",color:COL[3],qs};
+      const old=C.findIndex(x=>x.name===name);if(old>=0)C[old]=item;else C.push(item);
+      saveC();msg.textContent="Квіз створено! Він збережений у твоїх темах. Можеш відкрити вкладку «Квіз», відредагувати його та опублікувати з майстерні.";
+    }else{
+      const points=data.result.points;
+      if(!Array.isArray(points)||points.length<3)throw new Error("ШІ повернув некоректну карту. Спробуйте ще раз.");
+      let added=0;
+      points.forEach(p=>{
+        const x=Number(p.x),y=Number(p.y),rad=Math.max(0,Math.min(1500,Number(p.r)||50));
+        if(!p.n||!p.c||!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>180||Math.abs(y)>90)return;
+        CM.push({n:clean(p.n).slice(0,40),c:clean(p.c),x,y,r:rad});added++;
+      });
+      if(added<3)throw new Error("Не вдалося отримати достатньо точок із координатами.");
+      saveM();msg.textContent="Карту створено! Перевір точки у вкладці «Де це?», за потреби відредагуй їх і опублікуй із майстерні.";
+    }
+    ss("#aitopic").value="";
+  }catch(e){
+    console.error("AI generation:",e);
+    msg.textContent="Не вдалося створити матеріал: "+(e.message||"перевірте налаштування Supabase та API-ключ.");
+  }finally{btn.disabled=false}
 }
 
 function pubForm(){
