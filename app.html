@@ -1322,7 +1322,8 @@ async function extractBookText(file){
     let out="";
     for(let i=1;i<=pdf.numPages&&out.length<120000;i++){
       const page=await pdf.getPage(i),content=await page.getTextContent();
-      out+=content.items.map(x=>x.str||"").join(" ")+"\n";
+      const pageText=content.items.map(x=>x.str||"").join(" ").trim();
+      out+="\n\n=== СТОРІНКА ${i} ===\n"+pageText+"\n";
     }
     if(!out.trim())throw new Error("У PDF не знайдено тексту. Якщо це скан, спочатку потрібне розпізнавання тексту (OCR).");
     return out.slice(0,120000);
@@ -1330,26 +1331,29 @@ async function extractBookText(file){
   throw new Error("Підтримуються PDF, TXT та MD.");
 }
 function bookExcerpt(book,topic){
-  const text=String(book?.text||"");
-  const m=String(topic||"").match(/(?:тема|параграф|розділ|§)\s*№?\s*(\d+)/i);
-  if(m){
-    const n=m[1],patterns=[
-      new RegExp("(?:тема|розділ|параграф)\\s*№?\\s*"+n+"\\b","i"),
-      new RegExp("§\\s*"+n+"\\b","i")
-    ];
-    for(const re of patterns){
-      const hit=re.exec(text);
-      if(hit){
-        const start=Math.max(0,hit.index-180);
-        const nextHeading=new RegExp("(?:\\n|^)(?:ТЕМА|РОЗДІЛ|ПАРАГРАФ)\\s*№?\\s*\\d+\\b","ig");
-        nextHeading.lastIndex=hit.index+Math.max(hit[0].length,100);
-        const next=nextHeading.exec(text);
-        const end=Math.min(text.length,next?next.index:text.length,start+7000);
-        return text.slice(start,end);
-      }
-    }
+  const source=String(book?.text||"");
+  const m=String(topic||"").match(/(?:тема|параграф|параграфі|розділ|§)\s*№?\s*(\d+)/i);
+  const maxChars=7000;
+  if(!m)return source.slice(0,maxChars);
+  const n=m[1];
+  const target=new RegExp("(?:тема|розділ|параграф)\\s*№?\\s*"+n+"\\b|§\\s*"+n+"\\b","ig");
+  const heading=/(?:тема|розділ|параграф)\s*№?\s*\d+\b|§\s*\d+\b/ig;
+  const matches=[...source.matchAll(target)];
+  if(!matches.length)return source.slice(0,maxChars);
+  let best=null;
+  for(const hit of matches){
+    const start=Math.max(0,hit.index-250);
+    heading.lastIndex=hit.index+hit[0].length;
+    const next=heading.exec(source);
+    const end=next?next.index:source.length;
+    const length=end-start;
+    if(!best||length>best.length)best={start,end,length};
   }
-  return text.slice(0,7000);
+  const section=source.slice(best.start,best.end).trim();
+  if(section.length<=maxChars)return section;
+  const head=section.slice(0,5100);
+  const tail=section.slice(-1800);
+  return head+"\n\n[… пропущено середину параграфа …]\n\n"+tail;
 }
 function drawBooks(){
   const list=ss("#booklist");if(!list)return;
@@ -1401,7 +1405,7 @@ async function showShop(msg){
     const title=ss("#booktitle").value.trim(),subject=ss("#booksubject").value.trim(),file=ss("#bookfile").files[0],status=ss("#bookstatus");
     if(!title||!file){status.textContent="Вкажи назву книжки та вибери файл.";return}
     if(BOOKS.length>=8){status.textContent="Можна зберігати до 8 книжок. Видали одну, щоб додати іншу.";return}
-    const btn=ss("#booksave");btn.disabled=true;status.textContent="Читаю текст підручника…";
+    const btn=ss("#booksave");btn.disabled=true;status.textContent="Читаю підручник і зберігаю межі сторінок…";
     try{
       const text=await extractBookText(file);
       if(text.trim().length<100)throw new Error("У файлі замало тексту для створення квізу.");
@@ -1453,7 +1457,7 @@ async function generateWithAI(){
   const selected=ss("#aibook").value,book=selected!==""?BOOKS[Number(selected)]:null;
   if(!topic){msg.textContent="Спочатку напиши, який квіз потрібно створити.";return}
   if(book&&kind!=="theme"){msg.textContent="Підручники зараз використовуються для створення квізів. Обери тип «Квіз».";return}
-  btn.disabled=true;msg.textContent=book?"ШІ читає вибраний підручник і готує квіз…":"ШІ створює матеріал… Це може зайняти до хвилини.";
+  btn.disabled=true;msg.textContent=book?"Аналізую зміст підручника, шукаю потрібний параграф і враховую його останні сторінки…":"ШІ створює матеріал… Це може зайняти до хвилини.";
   try{
     const {supabase}=await import("./supabase-client.js");
     const {data:{session}}=await supabase.auth.getSession();
