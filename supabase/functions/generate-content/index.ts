@@ -1,5 +1,5 @@
 // Supabase Edge Function: generate-content
-// Required secret: OPENAI_API_KEY
+// Required secret: GROQ_API_KEY
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -21,8 +21,8 @@ Deno.serve(async (req) => {
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
-    const apiKey = Deno.env.get("OPENAI_API_KEY");
-    if (!supabaseUrl || !anonKey || !apiKey) return json({ error: "На сервері не налаштовані секрети Supabase або OpenAI." }, 500);
+    const apiKey = Deno.env.get("GROQ_API_KEY");
+    if (!supabaseUrl || !anonKey || !apiKey) return json({ error: "На сервері не налаштовані секрети Supabase або Groq. Додайте GROQ_API_KEY у Supabase Secrets." }, 500);
 
     const supabase = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: auth } } });
     const { data: { user }, error: userError } = await supabase.auth.getUser();
@@ -41,11 +41,11 @@ Deno.serve(async (req) => {
       ? `Створи навчальний квіз українською мовою на тему: ${topic}. Поверни ТІЛЬКИ JSON-об'єкт такого формату: {"name":"коротка назва до 30 символів","qs":[{"q":"запитання","o":["правильна відповідь","неправильна 1","неправильна 2","неправильна 3"]}]}. Створи рівно ${count} різноманітних запитань. У кожному питанні перша відповідь ОБОВ'ЯЗКОВО правильна, інші три — правдоподібні, але неправильні. Не додавай markdown, пояснень або додаткових полів. Факти перевіряй, не вигадуй.`
       : `Створи навчальну географічну карту українською мовою на тему: ${topic}. Поверни ТІЛЬКИ JSON-об'єкт такого формату: {"points":[{"n":"назва місця","c":"коротка підказка або опис","x":24.0,"y":48.0,"r":50}]}. Створи рівно ${count} різних реальних місць. x — довгота від -180 до 180, y — широта від -90 до 90, r — радіус правильної відповіді в кілометрах (10–100). Координати мають відповідати названим місцям, не вигадуй місця чи координати. Якщо не впевнений у точці, обери добре відоме місце з надійно відомими координатами. Не додавай markdown чи інших полів.`;
 
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
+    const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model: "openai/gpt-oss-20b",
         messages: [
           { role: "system", content: "Ти створюєш якісні навчальні матеріали. Відповідай лише валідним JSON." },
           { role: "user", content: instructions },
@@ -56,8 +56,10 @@ Deno.serve(async (req) => {
     });
     if (!response.ok) {
       const detail = await response.text();
-      console.error("OpenAI API error", response.status, detail.slice(0, 1000));
-      return json({ error: response.status === 401 ? "Ключ OpenAI недійсний." : "Сервіс ШІ тимчасово недоступний. Перевірте API-ключ і ліміт використання." }, 502);
+      console.error("Groq API error", response.status, detail.slice(0, 1000));
+      if (response.status === 401) return json({ error: "Ключ Groq недійсний. Перевірте GROQ_API_KEY у Supabase Secrets." }, 502);
+      if (response.status === 429) return json({ error: "Досягнуто безкоштовний ліміт Groq. Зачекайте трохи й спробуйте ще раз." }, 429);
+      return json({ error: "Сервіс ШІ тимчасово недоступний. Перевірте налаштування Groq та спробуйте пізніше." }, 502);
     }
 
     const payload = await response.json();
