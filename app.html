@@ -1337,9 +1337,19 @@ function bookExcerpt(book,topic){
       new RegExp("(?:тема|розділ|параграф)\\s*№?\\s*"+n+"\\b","i"),
       new RegExp("§\\s*"+n+"\\b","i")
     ];
-    for(const re of patterns){const hit=re.exec(text);if(hit)return text.slice(Math.max(0,hit.index-250),hit.index+24000)}
+    for(const re of patterns){
+      const hit=re.exec(text);
+      if(hit){
+        const start=Math.max(0,hit.index-180);
+        const nextHeading=new RegExp("(?:\\n|^)(?:ТЕМА|РОЗДІЛ|ПАРАГРАФ)\\s*№?\\s*\\d+\\b","ig");
+        nextHeading.lastIndex=hit.index+Math.max(hit[0].length,100);
+        const next=nextHeading.exec(text);
+        const end=Math.min(text.length,next?next.index:text.length,start+7000);
+        return text.slice(start,end);
+      }
+    }
   }
-  return text.slice(0,24000);
+  return text.slice(0,7000);
 }
 function drawBooks(){
   const list=ss("#booklist");if(!list)return;
