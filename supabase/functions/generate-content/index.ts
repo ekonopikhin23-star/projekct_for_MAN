@@ -96,11 +96,12 @@ Deno.serve(async (req) => {
         : "";
     const bookTitle = typeof body?.bookTitle === "string" ? body.bookTitle.trim().slice(0, 120) : "";
     const bookSubject = typeof body?.bookSubject === "string" ? body.bookSubject.trim().slice(0, 80) : "";
-    const bookText = typeof body?.bookText === "string" ? body.bookText.trim().slice(0, 24000) : "";
+    const bookText = typeof body?.bookText === "string" ? body.bookText.trim().slice(0, 7000) : "";
 
+    const requestedCount = Number(body?.count) || 5;
     const count = Math.max(
       3,
-      Math.min(kind === "map" ? 10 : 20, Number(body?.count) || 5),
+      Math.min(kind === "map" ? 10 : (bookText ? 10 : 20), requestedCount),
     );
 
     if (!kind || topic.length < 3) {
@@ -118,9 +119,9 @@ Deno.serve(async (req) => {
 ДЖЕРЕЛО — ВИБРАНИЙ ШКІЛЬНИЙ ПІДРУЧНИК:
 Назва: ${bookTitle || "Не вказано"}
 Предмет: ${bookSubject || "Не вказано"}
-Використовуй наведений нижче текст як головне й пріоритетне джерело. Створюй запитання лише за інформацією з цього тексту. Не вигадуй, що міститься в інших розділах книжки. Якщо потрібної теми в уривку немає або матеріалу недостатньо, чесно повідом про це замість вигадування фактів.
+Використовуй наведений нижче короткий фрагмент як головне джерело. Створюй запитання лише за ним; не вигадуй відсутніх фактів. Якщо матеріалу недостатньо, створи менше запитань лише якщо формат дозволяє, інакше повідом про нестачу джерела.
 
-ТЕКСТ ПІДРУЧНИКА:
+ФРАГМЕНТ ПІДРУЧНИКА:
 ${bookText}
 ` : "Підручник не вибрано: використовуй загальновідомі перевірені факти за темою.";
 
@@ -215,7 +216,8 @@ r — радіус відповіді в кілометрах від 10 до 100
           response_format: {
             type: "json_object",
           },
-          temperature: 0.5,
+          max_completion_tokens: 1400,
+          temperature: 0.4,
         }),
       },
     );
