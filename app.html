@@ -1323,7 +1323,7 @@ async function extractBookText(file){
     for(let i=1;i<=pdf.numPages&&out.length<120000;i++){
       const page=await pdf.getPage(i),content=await page.getTextContent();
       const pageText=content.items.map(x=>x.str||"").join(" ").trim();
-      out+="\n\n=== СТОРІНКА ${i} ===\n"+pageText+"\n";
+      out+=`\n\n=== СТОРІНКА ${i} ===\n${pageText}\n`;
     }
     if(!out.trim())throw new Error("У PDF не знайдено тексту. Якщо це скан, спочатку потрібне розпізнавання тексту (OCR).");
     return out.slice(0,120000);
