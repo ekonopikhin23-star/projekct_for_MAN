@@ -1329,6 +1329,7 @@ async function showShop(msg){
   </section>
   <div class="res fm" role="status"></div><div class="shopgrid" id="pg">Завантаження…</div><div id="pubbox"></div>`;
   ss("#sk").value=SF.kind;ss("#so").value=SF.sort;ss(".fm").textContent=msg||"";
+  ss("#aikind").onchange=()=>{const isMap=ss("#aikind").value==="map";ss("#aicount").innerHTML=(isMap?[5,10]:[5,10,15,20]).map(n=>`<option value="${n}">${n} ${isMap?"точок":"запитань"}</option>`).join("");};
   ss("#aigen").onclick=generateWithAI;
   ss("#sq").oninput=e=>{SF.q=e.target.value;grid()};ss("#sk").onchange=e=>{SF.kind=e.target.value;grid()};ss("#so").onchange=e=>{SF.sort=e.target.value;grid()};
   ss("#sr").onclick=()=>showShop();
