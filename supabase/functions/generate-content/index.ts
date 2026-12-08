@@ -101,7 +101,7 @@ Deno.serve(async (req) => {
     const requestedCount = Number(body?.count) || 5;
     const count = Math.max(
       3,
-      Math.min(kind === "map" ? 10 : (bookText ? 10 : 20), requestedCount),
+      Math.min(kind === "map" ? 10 : (bookText ? 5 : 20), requestedCount),
     );
 
     if (!kind || topic.length < 3) {
@@ -216,7 +216,7 @@ r — радіус відповіді в кілометрах від 10 до 100
           response_format: {
             type: "json_object",
           },
-          max_completion_tokens: 1400,
+          max_completion_tokens: 1100,
           temperature: 0.4,
         }),
       },
