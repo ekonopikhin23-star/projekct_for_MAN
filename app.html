@@ -1351,8 +1351,8 @@ function bookExcerpt(book,topic){
   }
   const section=source.slice(best.start,best.end).trim();
   if(section.length<=maxChars)return section;
-  const head=section.slice(0,5100);
-  const tail=section.slice(-1800);
+  const head=section.slice(0,2600);
+  const tail=section.slice(-1200);
   return head+"\n\n[… пропущено середину параграфа …]\n\n"+tail;
 }
 function drawBooks(){
@@ -1490,7 +1490,16 @@ async function generateWithAI(){
     if(book)msg.textContent="Квіз за підручником «"+book.title+"» створено й збережено у твоїх темах.";
   }catch(e){
     console.error("AI generation:",e);
-    msg.textContent="Не вдалося створити матеріал: "+(e.message||"перевірте налаштування Supabase та API-ключ.");
+    let detail=e?.message||"Невідома помилка";
+    if(e?.context){
+      try{
+        const response=e.context.clone?e.context.clone():e.context;
+        const payload=await response.json();
+        if(payload?.error)detail=payload.error;
+        else if(payload?.message)detail=payload.message;
+      }catch(_){}
+    }
+    msg.textContent="Не вдалося створити матеріал: "+detail;
   }finally{btn.disabled=false}
 }
 
