@@ -270,39 +270,75 @@ r — радіус відповіді в кілометрах від 10 до 100
       }, 502);
     }
 
-    // 10. Перевірка квізу
+    // 10. Перевірка та нормалізація квізу
     if (kind === "theme") {
-      if (
-        typeof result.name !== "string" ||
-        !Array.isArray(result.qs)
-      ) {
+      // Якщо модель повернула пояснення про відсутність матеріалу — покажемо його користувачу.
+      if (typeof result?.error === "string") {
+        return json({ error: result.error.slice(0, 500) }, 422);
+      }
+
+      // Різні моделі можуть називати однакові поля по-різному.
+      // Зводимо поширені варіанти до формату сайту: { name, qs: [{ q, o }] }.
+      if (result && typeof result === "object") {
+        result = result.quiz && typeof result.quiz === "object" ? result.quiz
+          : result.data && typeof result.data === "object" ? result.data
+          : result.content && typeof result.content === "object" ? result.content
+          : result;
+      }
+
+      const quizName = result?.name ?? result?.title ?? result?.quizName ?? result?.quiz_title;
+      const rawQuestions = result?.qs ?? result?.questions ?? result?.items ?? result?.tasks;
+
+      if (!Array.isArray(rawQuestions)) {
+        const keys = result && typeof result === "object" ? Object.keys(result).join(", ") : typeof result;
         return json({
-          error: "Некоректна структура квізу.",
+          error: "ШІ повернув квіз у незнайомому форматі. Отримані поля: " + (keys || "немає") + ". Спробуйте ще раз.",
         }, 502);
       }
 
-      result.qs = result.qs
-        .slice(0, count)
-        .filter(
-          (q: any) =>
-            typeof q?.q === "string" &&
-            Array.isArray(q.o) &&
-            q.o.length >= 2,
-        )
-        .map((q: any) => ({
-          q: q.q.slice(0, 300),
-          o: q.o
-            .slice(0, 4)
-            .map((v: unknown) => String(v).slice(0, 200)),
-        }));
+      result = {
+        name: String(quizName || topic || "Квіз").slice(0, 100),
+        qs: rawQuestions.slice(0, count).map((q: any) => {
+          const questionText = q?.q ?? q?.question ?? q?.text ?? q?.prompt;
+          const rawOptions = q?.o ?? q?.options ?? q?.answers ?? q?.choices;
+          if (typeof questionText !== "string" || !Array.isArray(rawOptions)) return null;
+
+          let options = rawOptions.map((v: any) => {
+            if (typeof v === "string" || typeof v === "number") return String(v).slice(0, 200);
+            return String(v?.text ?? v?.answer ?? v?.value ?? v?.label ?? "").slice(0, 200);
+          }).filter(Boolean);
+
+          // Якщо правильна відповідь позначена окремо, переносимо її на перше місце.
+          const correctValue = q?.correctAnswer ?? q?.correct_answer ?? q?.answer ?? q?.correct;
+          const correctIndex = Number(q?.correctIndex ?? q?.correct_index);
+          if (Number.isInteger(correctIndex) && correctIndex >= 0 && correctIndex < options.length) {
+            const [correct] = options.splice(correctIndex, 1);
+            options.unshift(correct);
+          } else if (typeof correctValue === "string") {
+            const index = options.findIndex(v => v.trim() === correctValue.trim());
+            if (index > 0) {
+              const [correct] = options.splice(index, 1);
+              options.unshift(correct);
+            }
+          } else if (Array.isArray(rawOptions)) {
+            const markedIndex = rawOptions.findIndex((v: any) => v?.correct === true || v?.isCorrect === true || v?.is_correct === true);
+            if (markedIndex > 0 && markedIndex < options.length) {
+              const [correct] = options.splice(markedIndex, 1);
+              options.unshift(correct);
+            }
+          }
+
+          return options.length >= 2
+            ? { q: questionText.slice(0, 300), o: options.slice(0, 4) }
+            : null;
+        }).filter(Boolean),
+      };
 
       if (result.qs.length < 3) {
         return json({
-          error: "Не вдалося створити достатньо запитань.",
+          error: "ШІ повернув менше трьох придатних запитань. Спробуйте ще раз або скоротіть тему.",
         }, 502);
       }
-
-      result.name = result.name.slice(0, 100);
     }
 
     // 11. Перевірка карти
