@@ -252,6 +252,10 @@ begin
   if v_index < v_total and v_session.status='active' and not v_answered_current then
     v_q:=v_session.quiz_data->'qs'->v_index;
   else v_q:=null; end if;
+  if v_q is not null then
+    select jsonb_set(v_q,'{o}',coalesce(jsonb_agg(value order by random()),'[]'::jsonb))
+      into v_q from jsonb_array_elements(v_q->'o');
+  end if;
   return jsonb_build_object('host',false,'title',v_session.title,'mode',v_session.mode,'status',v_session.status,'current_index',v_index,'total',v_total,'question',case when v_q is null then null else jsonb_build_object('q',v_q->>'q','o',v_q->'o') end,'score',v_participant.score,'answered',v_answered,'completed',v_participant.completed_at is not null,'due_at',v_session.due_at,'waiting',v_session.status='lobby' or (v_session.mode='live' and v_answered_current));
 end;
 $$;
@@ -271,3 +275,18 @@ grant execute on function public.advance_quiz_session(uuid) to authenticated;
 grant execute on function public.submit_quiz_answer(text,uuid,integer,text) to anon, authenticated;
 grant execute on function public.get_quiz_session(text,uuid) to anon, authenticated;
 grant execute on function public.get_my_quiz_sessions() to authenticated;
+
+create or replace function public.finish_quiz_session(p_session_id uuid)
+returns jsonb
+language plpgsql security definer set search_path = public
+as $$
+begin
+  update public.quiz_sessions set status='completed',finished_at=coalesce(finished_at,now())
+  where id=p_session_id and host_id=auth.uid() and status <> 'completed';
+  if not found then raise exception 'Не вдалося завершити сесію.'; end if;
+  update public.quiz_participants set completed_at=coalesce(completed_at,now())
+  where session_id=p_session_id;
+  return jsonb_build_object('status','completed');
+end;
+$$;
+grant execute on function public.finish_quiz_session(uuid) to authenticated;
