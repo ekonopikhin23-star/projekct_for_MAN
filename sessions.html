@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ігрові сесії — Квіз і карта</title>
+<style>
+:root{--bg:#e9f1f4;--card:#fff;--ink:#12263a;--mute:#5b6f80;--line:#c6d6df;--acc:#2447d6;--ok:#16895a;--bad:#c93a52}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1b28;--card:#152838;--ink:#e6eef3;--mute:#8ea4b5;--line:#2a4256;--acc:#6f8cff;--ok:#3fc08a;--bad:#ff7088}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}.wrap{max-width:900px;margin:auto;padding:24px 16px 60px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}h1{margin:0;font-size:clamp(26px,5vw,38px)}h2{margin:0 0 8px}h3{margin:18px 0 8px}.muted,.eyebrow{color:var(--mute)}.eyebrow{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;margin:0 0 5px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px}.card{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:18px;box-shadow:4px 4px 0 var(--ink)}label{display:grid;gap:5px;font-weight:700;margin:10px 0}input,select{width:100%;font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}button{font:inherit;cursor:pointer}.primary,.secondary{border:0;border-radius:10px;padding:11px 16px;font-weight:750}.primary{background:var(--acc);color:white}.secondary{background:transparent;border:2px solid var(--ink);color:var(--ink)}button:disabled{opacity:.5;cursor:not-allowed}.row{display:flex;gap:9px;flex-wrap:wrap;margin:14px 0}.notice{min-height:26px;margin:12px 0;color:var(--ok);font-weight:650}.notice.bad{color:var(--bad)}.muted{font-size:14px}.room{margin-top:20px}.room-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}.pin{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;text-align:center;min-width:130px}.pin small{display:block;font-size:10px;letter-spacing:.08em}.pin b{font-size:25px;letter-spacing:.12em}.smallpin b{font-size:17px;letter-spacing:0}.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}.stat-grid div{background:var(--bg);border-radius:10px;padding:12px;text-align:center}.stat-grid b,.stat-grid small{display:block}.stat-grid b{font-size:23px}.stat-grid small{color:var(--mute)}.history-item,.result-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:10px 0;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);text-align:left}.history-item small{display:block;color:var(--mute)}.history-item strong{letter-spacing:.1em}.result-row span{color:var(--mute);font-size:14px}.results{max-height:280px;overflow:auto}.question-host,.waiting,.finished{margin:18px 0;padding:18px;background:var(--bg);border-radius:12px}.question-host h3{font-size:22px}.student-question{font-size:clamp(22px,4vw,30px);margin:20px 0}.answers{display:grid;gap:10px}.answer{padding:14px;text-align:left;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-size:17px}.answer:hover{border-color:var(--acc)}.answer:disabled{opacity:.7}.trophy{font-size:52px}.finished{text-align:center}.success{color:var(--ok);font-weight:700}[hidden]{display:none!important}@media(max-width:520px){.wrap{padding:14px 10px}.card{padding:14px}.stat-grid b{font-size:19px}.room-head{align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><h1>🎮 Ігрові сесії</h1><p class="muted">Живі ігри, самостійні тести та домашні завдання</p></div><button class="secondary" id="back-app">← До квізів</button></header>
+<p id="notice" class="notice" role="status"></p>
+<div class="grid">
+<section class="card">
+<h2>Створити сесію</h2>
+<div id="draft-info"></div>
+<label>Назва тесту<input id="session-title" maxlength="100" placeholder="Назва квізу"></label>
+<label>Режим<select id="mode"><option value="live">Жива гра — питання разом із учителем</option><option value="self">Самостійний тест — власний темп</option><option value="homework">Домашнє завдання — з терміном</option></select></label>
+<div id="deadline-wrap" hidden><label>Виконати до<input type="datetime-local" id="deadline"></label></div>
+<button class="primary" id="create-session">Створити сесію</button>
+</section>
+<section class="card">
+<h2>Приєднатися до тесту</h2>
+<p class="muted">Введи код, який надав учитель, та своє ім’я.</p>
+<label>Код сесії<input id="join-code" maxlength="6" placeholder="Наприклад, A1B2C3" autocomplete="off"></label>
+<label>Твоє ім’я<input id="nickname" maxlength="30" placeholder="Як до тебе звертатися?"></label>
+<button class="primary" id="join-session">Приєднатися</button>
+</section>
+</div>
+<section class="card" style="margin-top:16px"><h2>Мої сесії</h2><div id="my-sessions"><p class="muted">Увійди в акаунт, щоб переглянути створені сесії.</p></div></section>
+<section id="room" class="card room" hidden><div id="room-content"></div></section>
+</div>
+<script type="module" src="./sessions.js"></script>
+</body>
+</html>
