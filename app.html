@@ -126,7 +126,7 @@ h2{font-size:20px;margin:0 0 4px}
 
 .theme.add{border-style:dashed;box-shadow:none;background:transparent;color:var(--ink);min-height:110px}
 
-.cw{position:relative;display:grid}
+.cw{position:relative;display:grid}.sesslaunch{margin-top:6px;width:100%;padding:7px 9px;border:1px solid var(--acc);border-radius:9px;background:transparent;color:var(--acc);font:inherit;font-size:13px;font-weight:750;cursor:pointer}.sesslaunch:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
 
 .cw .theme{height:100%}
 
@@ -392,7 +392,7 @@ html[data-skin=xp] .pack{border-width:1px;border-left-width:6px;border-radius:4p
 
 <header><h1>Квіз і карта</h1>
 
-<div class="hr"><nav><button id="tq" class="on">Квіз</button><button id="tg">Де це?</button><button id="tw">🛠 Майстерня</button></nav><span id="auth-area" class="hr"></span><button id="op" class="btn ghost sm">🎨 Оформлення</button></div></header>
+<div class="hr"><nav><button id="tq" class="on">Квіз</button><button id="tg">Де це?</button><button id="tw">🛠 Майстерня</button></nav><a class="btn ghost sm" href="sessions.html" style="text-decoration:none">🎮 Сесії</a><span id="auth-area" class="hr"></span><button id="op" class="btn ghost sm">🎨 Оформлення</button></div></header>
 
 <section id="opts" class="opts" hidden></section>
 <div id="ai-modal" class="ai-modal" hidden><section class="ai-window" role="dialog" aria-modal="true" aria-labelledby="ai-title"><div class="sh"><b id="ai-title">✨ Створити за допомогою ШІ</b><button type="button" class="close-ai" id="ai-close" aria-label="Закрити">×</button></div><p class="sub">Опиши, який матеріал потрібно створити. Результат з’явиться у твоїх власних темах або питаннях на карті.</p><div class="pubf" style="max-width:100%"><select id="aikind" aria-label="Тип матеріалу"><option value="theme">🧠 Квіз</option><option value="map">📍 Карта</option></select><select id="aibook" aria-label="Шкільний підручник" disabled><option value="">📚 Підручники — Coming soon</option></select><textarea id="aitopic" rows="3" maxlength="500" placeholder="Наприклад: Створи квіз про фотосинтез"></textarea><select id="aicount" aria-label="Кількість елементів"><option value="5">5 запитань / точок</option><option value="10">10 запитань / точок</option><option value="15">15 запитань (лише квіз)</option><option value="20">20 запитань (лише квіз)</option></select><button class="btn" id="aigen">✨ Згенерувати</button><div class="res" id="aistatus" role="status" aria-live="polite"></div></div></section></div>
@@ -619,11 +619,12 @@ function themes(msg){
 
   Q.innerHTML='<h2>Оберіть тему</h2><p class="sub">До 10 питань у темі. Власну тему можна створити з таблиці й додати до питань малюнки.</p><div class="themes">'+
 
-  L.map((t,i)=>`<div class="cw"><button class="theme" data-i="${i}" style="${t.st}"><span class="ti">${t.icon}</span><b>${esc(t.name)}</b><span>Рекорд: ${store.get("best:"+t.key)} з ${Math.min(10,t.qs.length)}</span></button>${t.ci!=null?`<button class="ed" data-e="${t.ci}" aria-label="Редагувати тему">✎</button>`:""}</div>`).join("")+
+  L.map((t,i)=>`<div class="cw"><button class="theme" data-i="${i}" style="${t.st}"><span class="ti">${t.icon}</span><b>${esc(t.name)}</b><span>Рекорд: ${store.get("best:"+t.key)} з ${Math.min(10,t.qs.length)}</span></button>${t.ci!=null?`<button class="ed" data-e="${t.ci}" aria-label="Редагувати тему">✎</button>`:""}<button class="sesslaunch" data-session="${i}">▶ Запустити сесію</button></div>`).join("")+
 
   '<button class="theme add" id="add"><span class="ti">＋</span><b>Створити свою тему</b><span>З таблиці або вручну</span></button></div><div class="row"><button class="btn ghost" type="button" data-open-ai="theme">✨ Створити за допомогою ШІ</button></div>'+fileBar();
 
   Q.querySelectorAll(".theme[data-i]").forEach(b=>b.onclick=()=>startQuiz(L[b.dataset.i]));
+  Q.querySelectorAll(".sesslaunch").forEach(b=>b.onclick=()=>{const t=L[+b.dataset.session];const qs=(t.qs||[]).slice(0,100).map(q=>({q:String(q.q||""),o:(q.o||[]).slice(0,4).map(String)})).filter(q=>q.q&&q.o.length>=2);if(qs.length<3){alert("Для сесії потрібно щонайменше 3 запитання.");return}try{localStorage.setItem("sessionQuizDraft",JSON.stringify({name:t.name,qs}));location.href="sessions.html?create=1"}catch(e){alert("Не вдалося підготувати квіз для сесії.")}});
 
   Q.querySelectorAll(".ed").forEach(b=>b.onclick=()=>editor(+b.dataset.e));
 
