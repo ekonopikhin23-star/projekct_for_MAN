@@ -103,7 +103,7 @@ begin
     raise exception 'Для домашнього завдання встановіть майбутній термін виконання.';
   end if;
   loop
-    v_code := upper(substr(encode(gen_random_bytes(5),'hex'),1,6));
+    v_code := upper(substr(replace(gen_random_uuid()::text,'-',''),1,6));
     exit when not exists(select 1 from public.quiz_sessions where code=v_code);
   end loop;
   insert into public.quiz_sessions(code,host_id,title,mode,quiz_data,due_at)
