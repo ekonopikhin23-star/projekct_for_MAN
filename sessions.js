@@ -1,0 +1,210 @@
+import { supabase } from './supabase-client.js';
+
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const params = new URLSearchParams(location.search);
+const codeFromUrl = (params.get('code') || '').toUpperCase();
+let draft = null, current = null, poller = null, lastQuestionKey = '', lastFeedback = null;
+
+try { draft = JSON.parse(localStorage.getItem('sessionQuizDraft') || 'null'); } catch (_) {}
+if (draft && (!Array.isArray(draft.qs) || draft.qs.length < 3)) draft = null;
+
+function note(message, bad=false) {
+  const el = $('#notice');
+  el.textContent = message || '';
+  el.className = bad ? 'notice bad' : 'notice';
+}
+function modeName(mode) {
+  return mode === 'live' ? 'Жива гра' : mode === 'homework' ? 'Домашнє завдання' : 'Самостійний тест';
+}
+function formatDate(value) {
+  if (!value) return '';
+  return new Date(value).toLocaleString('uk-UA', { dateStyle:'medium', timeStyle:'short' });
+}
+function stopPolling() { if (poller) clearInterval(poller); poller = null; }
+function startPolling(fn) {
+  stopPolling();
+  fn();
+  poller = setInterval(fn, 2500);
+}
+
+async function loadMySessions() {
+  const { data, error } = await supabase.rpc('get_my_quiz_sessions');
+  if (error) throw error;
+  const items = Array.isArray(data) ? data : [];
+  $('#my-sessions').innerHTML = items.length ? items.slice(0,12).map(s => `
+    <button class="history-item" data-code="${esc(s.code)}">
+      <span><b>${esc(s.title)}</b><small>${esc(modeName(s.mode))} · ${esc(s.status==='completed'?'Завершено':s.status==='active'?'Активна':'Очікує запуску')}</small></span>
+      <strong>${esc(s.code)}</strong>
+    </button>`).join('') : '<p class="muted">Поки немає створених сесій.</p>';
+  $('#my-sessions').querySelectorAll('[data-code]').forEach(b => b.onclick = () => openHost(b.dataset.code));
+}
+
+function renderDraft() {
+  const el = $('#draft-info');
+  if (!draft) {
+    el.innerHTML = '<p class="muted">Спочатку відкрий вкладку «Квіз» і натисни «Запустити сесію» на потрібній темі.</p>';
+    $('#create-session').disabled = true;
+    return;
+  }
+  el.innerHTML = `<b>${esc(draft.name || 'Мій квіз')}</b><p class="muted">${draft.qs.length} запитань · правильні відповіді збережуться на сервері</p>`;
+  $('#session-title').value = draft.name || 'Мій квіз';
+  $('#create-session').disabled = false;
+}
+
+$('#mode').addEventListener('change', () => {
+  $('#deadline-wrap').hidden = $('#mode').value !== 'homework';
+});
+
+$('#create-session').onclick = async () => {
+  try {
+    if (!draft) throw new Error('Спочатку оберіть квіз на головній сторінці.');
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) throw new Error('Для створення сесій потрібно увійти в акаунт.');
+    const mode = $('#mode').value;
+    let dueAt = null;
+    if (mode === 'homework') {
+      if (!$('#deadline').value) throw new Error('Встановіть термін виконання.');
+      dueAt = new Date($('#deadline').value).toISOString();
+    }
+    const quizData = { qs: draft.qs.map(q => ({ q: String(q.q || '').slice(0,500), o: (q.o || []).slice(0,4).map(x=>String(x).slice(0,300)) })) };
+    const { data, error } = await supabase.rpc('create_quiz_session', {
+      p_title: $('#session-title').value.trim(),
+      p_quiz_data: quizData,
+      p_mode: mode,
+      p_due_at: dueAt
+    });
+    if (error) throw error;
+    localStorage.removeItem('sessionQuizDraft');
+    draft = null;
+    note('Сесію створено. Надішли учасникам код ' + data.code + '.');
+    await openHost(data.code);
+    await loadMySessions();
+  } catch (e) { note(e.message || 'Не вдалося створити сесію.', true); }
+};
+
+$('#join-session').onclick = async () => {
+  try {
+    const code = $('#join-code').value.trim().toUpperCase();
+    const nickname = $('#nickname').value.trim();
+    if (!code || !nickname) throw new Error('Введіть код сесії та своє ім’я.');
+    const { data, error } = await supabase.rpc('join_quiz_session', { p_code: code, p_nickname: nickname });
+    if (error) throw error;
+    localStorage.setItem('quizParticipant:' + data.code, data.token);
+    note('Ви приєдналися до сесії ' + data.title + '.');
+    await openParticipant(data.code, data.token);
+  } catch (e) { note(e.message || 'Не вдалося приєднатися.', true); }
+};
+
+$('#join-code').value = codeFromUrl;
+$('#my-sessions').addEventListener('click', e => {
+  const b=e.target.closest('[data-code]');
+  if (b) openHost(b.dataset.code);
+});
+
+async function openHost(code) {
+  stopPolling();
+  $('#room').hidden = false;
+  $('#room').scrollIntoView({behavior:'smooth',block:'start'});
+  current = { role:'host', code };
+  startPolling(async () => {
+    try {
+      const { data, error } = await supabase.rpc('get_quiz_session', { p_code: code, p_token: null });
+      if (error) throw error;
+      renderHost(data, code);
+    } catch(e) { note(e.message || 'Не вдалося оновити сесію.', true); }
+  });
+}
+
+function renderHost(data, code) {
+  current.data = data;
+  $('#room-content').innerHTML = `
+    <div class="room-head"><div><p class="eyebrow">${esc(modeName(data.mode))}</p><h2>${esc(data.title)}</h2></div><div class="pin"><small>КОД ДЛЯ УЧАСНИКІВ</small><b>${esc(code)}</b></div></div>
+    <p class="muted">Статус: <b>${esc(data.status==='lobby'?'Очікування':data.status==='active'?'Тест триває':'Завершено')}</b>${data.due_at?' · До '+esc(formatDate(data.due_at)):''}</p>
+    <div class="stat-grid"><div><b>${data.participants.length}</b><small>Учасників</small></div><div><b>${data.total}</b><small>Запитань</small></div><div><b>${data.current_index+1}</b><small>Поточне питання</small></div></div>
+    ${data.status==='lobby'?'<p class="muted">Учасники можуть приєднуватися за кодом. Натисни «Почати», коли будеш готовий.</p>':''}
+    ${data.status==='active' && data.mode==='live' && data.question ? `<div class="question-host"><small>Питання ${data.current_index+1} з ${data.total}</small><h3>${esc(data.question.q)}</h3><ol>${data.question.o.map(x=>'<li>'+esc(x)+'</li>').join('')}</ol></div>`:''}
+    <div class="row">
+      ${data.status==='lobby'?'<button class="primary" id="host-start">▶ Почати</button>':''}
+      ${data.status==='active' && data.mode==='live'?'<button class="primary" id="host-next">'+(data.current_index+1>=data.total?'Завершити тест':'Наступне питання →')+'</button>':''}
+      ${data.status==='active' && data.mode!=='live'?'<button class="primary" id="host-finish">Завершити завдання</button>':''}
+      <button class="secondary" id="copy-code">Копіювати код</button>
+    </div>
+    <h3>Учасники та результати</h3>
+    ${data.participants.length?'<div class="results">'+data.participants.map((p,i)=>`<div class="result-row"><b>${i+1}. ${esc(p.nickname)}</b><span>${p.score} балів ${p.completed?'· завершив':''}</span></div>`).join('')+'</div>':'<p class="muted">Ще ніхто не приєднався.</p>'}
+    ${data.status==='completed'?'<p class="success">Сесію завершено. Результати збережені.</p>':''}
+  `;
+  $('#host-start')?.addEventListener('click', async()=>hostAction('start_quiz_session',data.id));
+  $('#host-next')?.addEventListener('click', async()=>hostAction('advance_quiz_session',data.id));
+  $('#host-finish')?.addEventListener('click', async()=>hostAction('finish_quiz_session',data.id));
+  $('#copy-code')?.addEventListener('click',()=>navigator.clipboard?.writeText(code).then(()=>note('Код скопійовано.')).catch(()=>note('Код сесії: '+code)));
+}
+async function hostAction(fn,id) {
+  try { const {error}=await supabase.rpc(fn,{p_session_id:id}); if(error)throw error; note('Зміни збережено.'); }
+  catch(e){note(e.message||'Дія не виконалася.',true);}
+}
+
+async function openParticipant(code, token) {
+  stopPolling();
+  $('#room').hidden = false;
+  $('#room').scrollIntoView({behavior:'smooth',block:'start'});
+  current = { role:'participant', code, token };
+  lastQuestionKey='';
+  startPolling(async () => {
+    try {
+      const { data, error } = await supabase.rpc('get_quiz_session', { p_code: code, p_token: token });
+      if (error) throw error;
+      renderParticipant(data, code, token);
+    } catch(e) { note(e.message || 'Не вдалося оновити тест.', true); }
+  });
+}
+
+function renderParticipant(data, code, token) {
+  current.data = data;
+  const key = data.current_index + ':' + data.status + ':' + Boolean(data.question);
+  if (key === lastQuestionKey && $('#room-content').dataset.questionKey === key) {
+    $('#participant-score').textContent = data.score + ' балів';
+    return;
+  }
+  lastQuestionKey=key;
+  $('#room-content').dataset.questionKey=key;
+  let body='';
+  if(data.status==='lobby') body='<div class="waiting">⏳ Очікуємо, поки вчитель почне тест…</div>';
+  else if(data.status==='completed' || data.completed) body=`<div class="finished"><div class="trophy">🏆</div><h2>Тест завершено!</h2><p>Твій результат: <b>${data.score} з ${data.total}</b></p></div>`;
+  else if(data.waiting || !data.question) body='<div class="waiting">✓ Відповідь прийнято. Очікуй наступне питання.</div>';
+  else body=`
+    <p class="eyebrow">${esc(modeName(data.mode))} · Питання ${data.current_index+1} з ${data.total}</p>
+    <h2 class="student-question">${esc(data.question.q)}</h2>
+    <div class="answers">${data.question.o.map((o,i)=>`<button class="answer" data-answer="${i}">${esc(o)}</button>`).join('')}</div>
+  `;
+  $('#room-content').innerHTML = `
+    <div class="room-head"><div><p class="eyebrow">${esc(modeName(data.mode))}</p><h2>${esc(data.title)}</h2></div><div class="pin smallpin"><small>ТВІЙ РЕЗУЛЬТАТ</small><b id="participant-score">${data.score} балів</b></div></div>
+    ${body}
+  `;
+  $('#room-content').querySelectorAll('[data-answer]').forEach(b=>b.onclick=async()=>{
+    $('#room-content').querySelectorAll('.answer').forEach(x=>x.disabled=true);
+    try {
+      const answer=data.question.o[Number(b.dataset.answer)];
+      const {data:result,error}=await supabase.rpc('submit_quiz_answer',{p_code:code,p_token:token,p_question_index:data.current_index,p_answer:answer});
+      if(error)throw error;
+      note(result.correct?'Правильно! +1 бал.':'Не зовсім. Правильна відповідь: '+result.correct_answer);
+      if(result.completed) {
+        await new Promise(r=>setTimeout(r,900));
+      }
+      await new Promise(r=>setTimeout(r,700));
+      const {data:next,error:nextError}=await supabase.rpc('get_quiz_session',{p_code:code,p_token:token});
+      if(nextError)throw nextError;
+      renderParticipant(next,code,token);
+    } catch(e){note(e.message||'Не вдалося зберегти відповідь.',true);await openParticipant(code,token);}
+  });
+}
+
+$('#back-app').onclick=()=>{stopPolling();location.href='app.html';};
+window.addEventListener('beforeunload',stopPolling);
+
+renderDraft();
+supabase.auth.getUser().then(async({data})=>{
+  if(data.user) await loadMySessions().catch(e=>note(e.message,true));
+}).catch(()=>{});
+const rememberedToken = codeFromUrl ? localStorage.getItem('quizParticipant:'+codeFromUrl) : null;
+if (codeFromUrl && rememberedToken) openParticipant(codeFromUrl,rememberedToken);
