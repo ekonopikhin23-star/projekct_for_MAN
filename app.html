@@ -1401,8 +1401,8 @@ async function showShop(msg){
       BOOKS.push({title,subject,text,filename:file.name});
       if(!saveBooks()){BOOKS.pop();throw new Error("Не вистачає місця в сховищі браузера. Спробуй файл меншого розміру.");}
       ss("#booktitle").value="";ss("#booksubject").value="";ss("#bookfile").value="";
-      drawBooks();ss("#aibook").value=String(BOOKS.length-1);
-      status.textContent="Книжку додано! Тепер обери її в генераторі ШІ.";
+      drawBooks();
+      status.textContent="Книжки — Coming soon. Підтримка їх у генераторі поки готується.";
     }catch(e){status.textContent=e.message||"Не вдалося прочитати файл."}
     finally{btn.disabled=false}
   };
