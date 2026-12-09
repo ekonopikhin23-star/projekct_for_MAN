@@ -621,7 +621,7 @@ function themes(msg){
 
   L.map((t,i)=>`<div class="cw"><button class="theme" data-i="${i}" style="${t.st}"><span class="ti">${t.icon}</span><b>${esc(t.name)}</b><span>Рекорд: ${store.get("best:"+t.key)} з ${Math.min(10,t.qs.length)}</span></button>${t.ci!=null?`<button class="ed" data-e="${t.ci}" aria-label="Редагувати тему">✎</button>`:""}</div>`).join("")+
 
-  '<button class="theme add" id="add"><span class="ti">＋</span><b>Створити свою тему</b><span>З таблиці або вручну</span></button></div><div class="row"><button class="btn ghost" type="button" data-open-ai>✨ Створити за допомогою ШІ</button></div>'+fileBar();
+  '<button class="theme add" id="add"><span class="ti">＋</span><b>Створити свою тему</b><span>З таблиці або вручну</span></button></div><div class="row"><button class="btn ghost" type="button" data-open-ai="theme">✨ Створити за допомогою ШІ</button></div>'+fileBar();
 
   Q.querySelectorAll(".theme[data-i]").forEach(b=>b.onclick=()=>startQuiz(L[b.dataset.i]));
 
@@ -1161,7 +1161,7 @@ function geoMenu(msg){
 
   <div class="mylist">${CM.map((m,i)=>`<div class="mi"><span>📍 <b>${esc(m.n)}</b> · територія ${m.r} км</span><button class="back" data-me="${i}">Редагувати</button></div>`).join("")}</div>
 
-  <div class="row"><button class="btn" id="mn">＋ Нове питання на карті</button><button class="btn ghost" type="button" data-open-ai>✨ Створити за допомогою ШІ</button></div>`+fileBar();
+  <div class="row"><button class="btn" id="mn">＋ Нове питання на карті</button><button class="btn ghost" type="button" data-open-ai="map">✨ Створити за допомогою ШІ</button></div>`+fileBar();
 
   G.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>startGeo(b.dataset.m));
 
@@ -1440,7 +1440,7 @@ function addPack(d){
 }
 
 async function generateWithAI(){
-  const btn=ss("#aigen"),msg=ss("#aistatus"),kind=ss("#aikind").value,topic=ss("#aitopic").value.trim(),count=+ss("#aicount").value;
+  const btn=$("#aigen"),msg=$("#aistatus"),kind=$("#aikind").value,topic=$("#aitopic").value.trim(),count=+$("#aicount").value;
   const book=null;
   if(!topic){msg.textContent="Спочатку напиши, який квіз потрібно створити.";return}
   if(book&&kind!=="theme"){msg.textContent="Підручники зараз використовуються для створення квізів. Обери тип «Квіз».";return}
@@ -1473,7 +1473,7 @@ async function generateWithAI(){
       if(added<3)throw new Error("Не вдалося отримати достатньо точок із координатами.");
       saveM();msg.textContent="Карту створено! Перевір точки у вкладці «Де це?», за потреби відредагуй їх і опублікуй із майстерні.";
     }
-    ss("#aitopic").value="";
+    $("#aitopic").value="";
     if(book)msg.textContent="Квіз за підручником «"+book.title+"» створено й збережено у твоїх темах.";
   }catch(e){
     console.error("AI generation:",e);
@@ -1568,7 +1568,7 @@ applySet();
 const aiModal=$("#ai-modal");
 function openAi(kind){aiModal.hidden=false;$("#aikind").value=kind||"theme";$("#aicount").innerHTML=(kind==="map"?[5,10]:[5,10,15,20]).map(n=>`<option value="${n}">${n} ${kind==="map"?"точок":"запитань"}</option>`).join("");$("#aistatus").textContent="";$("#aitopic").focus();}
 function closeAi(){aiModal.hidden=true;}
-document.addEventListener("click",e=>{if(e.target.closest("[data-open-ai]"))openAi("theme");});
+document.addEventListener("click",e=>{const trigger=e.target.closest("[data-open-ai]");if(trigger)openAi(trigger.dataset.openAi||"theme");});
 $("#ai-close").onclick=closeAi;
 aiModal.addEventListener("click",e=>{if(e.target===aiModal)closeAi();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!aiModal.hidden)closeAi();});
