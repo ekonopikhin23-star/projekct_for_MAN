@@ -358,7 +358,7 @@ html[data-skin=xp] #tb{display:flex;align-items:stretch;position:fixed;left:0;ri
 
 .shopgrid{display:grid;gap:12px}
 
-.pack{display:flex;gap:12px;align-items:center;background:var(--card);border:2px solid var(--ink);border-left:8px solid var(--c);border-radius:14px;padding:12px}
+.ai-modal{position:fixed;inset:0;z-index:1000;background:#071827aa;display:grid;place-items:center;padding:16px}.ai-window{width:min(560px,100%);max-height:min(90vh,760px);overflow:auto;background:var(--card);color:var(--ink);border:2px solid var(--ink);border-radius:16px;padding:18px;box-shadow:0 18px 60px #0005}.ai-window .sh{position:sticky;top:-18px;background:var(--card);padding:4px 0 10px;z-index:1}.ai-window .close-ai{border:0;background:none;color:var(--ink);font-size:24px;cursor:pointer}.soon{display:inline-block;margin-left:8px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;color:var(--mute);font-size:11px;font-weight:800;letter-spacing:.04em;vertical-align:middle}.pack{display:flex;gap:12px;align-items:center;background:var(--card);border:2px solid var(--ink);border-left:8px solid var(--c);border-radius:14px;padding:12px}
 
 .ph{font-size:34px;line-height:1}
 
@@ -395,6 +395,7 @@ html[data-skin=xp] .pack{border-width:1px;border-left-width:6px;border-radius:4p
 <div class="hr"><nav><button id="tq" class="on">Квіз</button><button id="tg">Де це?</button><button id="tw">🛠 Майстерня</button></nav><span id="auth-area" class="hr"></span><button id="op" class="btn ghost sm">🎨 Оформлення</button></div></header>
 
 <section id="opts" class="opts" hidden></section>
+<div id="ai-modal" class="ai-modal" hidden><section class="ai-window" role="dialog" aria-modal="true" aria-labelledby="ai-title"><div class="sh"><b id="ai-title">✨ Створити за допомогою ШІ</b><button type="button" class="close-ai" id="ai-close" aria-label="Закрити">×</button></div><p class="sub">Опиши, який матеріал потрібно створити. Результат з’явиться у твоїх власних темах або питаннях на карті.</p><div class="pubf" style="max-width:100%"><select id="aikind" aria-label="Тип матеріалу"><option value="theme">🧠 Квіз</option><option value="map">📍 Карта</option></select><select id="aibook" aria-label="Шкільний підручник" disabled><option value="">📚 Підручники — Coming soon</option></select><textarea id="aitopic" rows="3" maxlength="500" placeholder="Наприклад: Створи квіз про фотосинтез"></textarea><select id="aicount" aria-label="Кількість елементів"><option value="5">5 запитань / точок</option><option value="10">10 запитань / точок</option><option value="15">15 запитань (лише квіз)</option><option value="20">20 запитань (лише квіз)</option></select><button class="btn" id="aigen">✨ Згенерувати</button><div class="res" id="aistatus" role="status" aria-live="polite"></div></div></section></div>
 
 <main id="quiz"></main>
 
@@ -620,7 +621,7 @@ function themes(msg){
 
   L.map((t,i)=>`<div class="cw"><button class="theme" data-i="${i}" style="${t.st}"><span class="ti">${t.icon}</span><b>${esc(t.name)}</b><span>Рекорд: ${store.get("best:"+t.key)} з ${Math.min(10,t.qs.length)}</span></button>${t.ci!=null?`<button class="ed" data-e="${t.ci}" aria-label="Редагувати тему">✎</button>`:""}</div>`).join("")+
 
-  '<button class="theme add" id="add"><span class="ti">＋</span><b>Створити свою тему</b><span>З таблиці або вручну</span></button></div>'+fileBar();
+  '<button class="theme add" id="add"><span class="ti">＋</span><b>Створити свою тему</b><span>З таблиці або вручну</span></button></div><div class="row"><button class="btn ghost" type="button" data-open-ai>✨ Створити за допомогою ШІ</button></div>'+fileBar();
 
   Q.querySelectorAll(".theme[data-i]").forEach(b=>b.onclick=()=>startQuiz(L[b.dataset.i]));
 
@@ -1160,7 +1161,7 @@ function geoMenu(msg){
 
   <div class="mylist">${CM.map((m,i)=>`<div class="mi"><span>📍 <b>${esc(m.n)}</b> · територія ${m.r} км</span><button class="back" data-me="${i}">Редагувати</button></div>`).join("")}</div>
 
-  <div class="row"><button class="btn" id="mn">＋ Нове питання на карті</button></div>`+fileBar();
+  <div class="row"><button class="btn" id="mn">＋ Нове питання на карті</button><button class="btn ghost" type="button" data-open-ai>✨ Створити за допомогою ШІ</button></div>`+fileBar();
 
   G.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>startGeo(b.dataset.m));
 
@@ -1375,7 +1376,7 @@ async function showShop(msg){
   S.innerHTML=`<h2>🛠 Майстерня</h2><p class="sub">Створюй квізи, карти та власну бібліотеку шкільних підручників.</p>
   <div class="toolbar"><input type="text" id="sq" placeholder="Пошук" value="${esc(SF.q)}" aria-label="Пошук"><select id="sk" aria-label="Тип"><option value="all">Усе</option><option value="theme">Теми квізів</option><option value="map">Питання на карті</option></select><select id="so" aria-label="Сортування"><option value="new">Нові</option><option value="az">За назвою</option></select><button class="btn ghost sm" id="sr">↻ Оновити</button></div>
   <section class="stage" style="margin:14px 0">
-    <div class="sh"><b>📚 Мої шкільні підручники</b></div>
+    <div class="sh"><b>📚 Мої шкільні підручники</b><span class="soon">COMING SOON</span></div>
     <p class="sub">Додай підручник у PDF, TXT або MD. Текст із нього зберігатиметься у твоєму браузері й використовуватиметься для генерації квізів.</p>
     <div class="pubf" style="max-width:100%">
       <input id="booktitle" type="text" maxlength="100" placeholder="Назва книжки, наприклад Біологія — 8 клас">
@@ -1386,21 +1387,9 @@ async function showShop(msg){
     </div>
     <div id="booklist"></div>
   </section>
-  <section class="stage" style="margin:14px 0">
-    <div class="sh"><b>✨ Створити за допомогою ШІ</b><span>AI</span></div>
-    <p class="sub">Обери підручник і напиши, за якою темою створити квіз. Наприклад: «Створи квіз по темі 4 з біології».</p>
-    <div class="pubf" style="max-width:100%">
-      <select id="aikind" aria-label="Тип матеріалу"><option value="theme">🧠 Квіз</option><option value="map">📍 Карта</option></select>
-      <select id="aibook" aria-label="Шкільний підручник"><option value="">Без підручника — за загальними знаннями</option></select>
-      <textarea id="aitopic" rows="3" maxlength="500" placeholder="Наприклад: Створи квіз по темі 4 з біології"></textarea>
-      <select id="aicount" aria-label="Кількість елементів"><option value="5">5 запитань / точок</option><option value="10">10 запитань / точок</option><option value="15">15 запитань (лише квіз)</option><option value="20">20 запитань (лише квіз)</option></select>
-      <button class="btn" id="aigen">✨ Згенерувати</button>
-      <div class="res" id="aistatus" role="status" aria-live="polite"></div>
-    </div>
-  </section>
   <div class="res fm" role="status"></div><div class="shopgrid" id="pg">Завантаження…</div><div id="pubbox"></div>`;
   ss("#sk").value=SF.kind;ss("#so").value=SF.sort;ss(".fm").textContent=msg||"";
-  drawBooks();drawBookOptions();
+  drawBooks();
   ss("#booksave").onclick=async()=>{
     const title=ss("#booktitle").value.trim(),subject=ss("#booksubject").value.trim(),file=ss("#bookfile").files[0],status=ss("#bookstatus");
     if(!title||!file){status.textContent="Вкажи назву книжки та вибери файл.";return}
@@ -1412,13 +1401,11 @@ async function showShop(msg){
       BOOKS.push({title,subject,text,filename:file.name});
       if(!saveBooks()){BOOKS.pop();throw new Error("Не вистачає місця в сховищі браузера. Спробуй файл меншого розміру.");}
       ss("#booktitle").value="";ss("#booksubject").value="";ss("#bookfile").value="";
-      drawBooks();drawBookOptions();ss("#aibook").value=String(BOOKS.length-1);
+      drawBooks();ss("#aibook").value=String(BOOKS.length-1);
       status.textContent="Книжку додано! Тепер обери її в генераторі ШІ.";
     }catch(e){status.textContent=e.message||"Не вдалося прочитати файл."}
     finally{btn.disabled=false}
   };
-  ss("#aikind").onchange=()=>{const isMap=ss("#aikind").value==="map";ss("#aicount").innerHTML=(isMap?[5,10]:[5,10,15,20]).map(n=>`<option value="${n}">${n} ${isMap?"точок":"запитань"}</option>`).join("");};
-  ss("#aigen").onclick=generateWithAI;
   ss("#sq").oninput=e=>{SF.q=e.target.value;grid()};ss("#sk").onchange=e=>{SF.kind=e.target.value;grid()};ss("#so").onchange=e=>{SF.sort=e.target.value;grid()};
   ss("#sr").onclick=()=>showShop();
   try{
@@ -1454,7 +1441,7 @@ function addPack(d){
 
 async function generateWithAI(){
   const btn=ss("#aigen"),msg=ss("#aistatus"),kind=ss("#aikind").value,topic=ss("#aitopic").value.trim(),count=+ss("#aicount").value;
-  const selected=ss("#aibook").value,book=selected!==""?BOOKS[Number(selected)]:null;
+  const book=null;
   if(!topic){msg.textContent="Спочатку напиши, який квіз потрібно створити.";return}
   if(book&&kind!=="theme"){msg.textContent="Підручники зараз використовуються для створення квізів. Обери тип «Квіз».";return}
   btn.disabled=true;msg.textContent=book?"Аналізую зміст підручника, шукаю потрібний параграф і враховую його останні сторінки…":"ШІ створює матеріал… Це може зайняти до хвилини.";
@@ -1577,6 +1564,16 @@ $("#op").onclick=togOpts;$("#st").onclick=togOpts;
 const clk=()=>{$("#clk").textContent=new Date().toLocaleTimeString("uk",{hour:"2-digit",minute:"2-digit"})};clk();setInterval(clk,20000);
 
 applySet();
+
+const aiModal=$("#ai-modal");
+function openAi(kind){aiModal.hidden=false;$("#aikind").value=kind||"theme";$("#aicount").innerHTML=(kind==="map"?[5,10]:[5,10,15,20]).map(n=>`<option value="${n}">${n} ${kind==="map"?"точок":"запитань"}</option>`).join("");$("#aistatus").textContent="";$("#aitopic").focus();}
+function closeAi(){aiModal.hidden=true;}
+document.addEventListener("click",e=>{if(e.target.closest("[data-open-ai]"))openAi("theme");});
+$("#ai-close").onclick=closeAi;
+aiModal.addEventListener("click",e=>{if(e.target===aiModal)closeAi();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!aiModal.hidden)closeAi();});
+$("#aikind").onchange=()=>{const isMap=$("#aikind").value==="map";$("#aicount").innerHTML=(isMap?[5,10]:[5,10,15,20]).map(n=>`<option value="${n}">${n} ${isMap?"точок":"запитань"}</option>`).join("");};
+$("#aigen").onclick=generateWithAI;
 
 </script>
 
