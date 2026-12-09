@@ -1,6 +1,24 @@
 <!DOCTYPE html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Адмін-панель | Квіз і карта</title>
 <style>:root{--bg:#0d1b28;--card:#152838;--ink:#e6eef3;--mute:#8ea4b5;--line:#2a4256;--acc:#6f8cff;--ok:#3fc08a;--bad:#ff7088}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;min-height:100vh}.wrap{max-width:900px;margin:0 auto;padding:24px 16px}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;flex-wrap:wrap;gap:12px}h1{margin:0;font-size:28px}.pack-card{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:start;padding:12px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}.pack-icon{font-size:32px}.pack-info h3{margin:0 0 4px;font-size:16px}.pack-meta{font-size:13px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap}.pack-actions{display:flex;gap:8px;flex-wrap:wrap}.btn{padding:8px 16px;border-radius:8px;border:0;font-weight:600;cursor:pointer}.btn-approve{background:var(--ok);color:#fff}.btn-reject{background:var(--bad);color:#fff}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center}.stat-value{font-size:32px;font-weight:700}.stat-label{color:var(--mute);font-size:13px;margin-top:4px}.modal{position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;padding:16px;z-index:100}.modal-content{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:24px;max-width:500px;width:100%;max-height:80vh;overflow:auto}textarea{width:100%;min-height:100px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}.row{display:flex;gap:12px;margin-top:16px;justify-content:flex-end}[hidden]{display:none!important}
 
+
+/* Windows XP skin aligned with the main app */
+html[data-skin="xp"] body{font-family:Tahoma,Verdana,"Segoe UI",sans-serif;background:#3a6ea5;color:#111}
+html[data-skin="xp"] .wrap{background:#ece9d8;border:1px solid #0831d9;box-shadow:2px 2px 8px #0008}
+html[data-skin="xp"] header{background:linear-gradient(180deg,#2b78d4 0%,#1656bd 48%,#0b3ca8 100%);color:#fff;padding:9px 12px;border:1px solid #6ba4e7;box-shadow:inset 0 1px #9cc7f5;margin-bottom:16px}
+html[data-skin="xp"] header h1,html[data-skin="xp"] header h2{color:#fff;text-shadow:1px 1px #123b82}
+html[data-skin="xp"] .card,html[data-skin="xp"] .stat,html[data-skin="xp"] .pack-card,html[data-skin="xp"] .modal-content{background:#fff;color:#111;border:1px solid #7f9db9;border-radius:4px;box-shadow:inset 0 1px #fff}
+html[data-skin="xp"] h1,html[data-skin="xp"] h2,html[data-skin="xp"] h3{font-family:Tahoma,Verdana,sans-serif;color:#003399}
+html[data-skin="xp"] button,html[data-skin="xp"] .btn{font-family:Tahoma,Verdana,sans-serif;border:1px solid #003c74;border-radius:3px;background:linear-gradient(#fff 0%,#f4f2e8 55%,#d9d4c5 100%);color:#111;box-shadow:inset 0 1px #fff}
+html[data-skin="xp"] button:hover,html[data-skin="xp"] .btn:hover{border-color:#e6a23c;box-shadow:inset 0 0 0 1px #ffcf65}
+html[data-skin="xp"] .primary,html[data-skin="xp"] .btn-approve{background:linear-gradient(#5da8f5,#1761c5);color:#fff;border-color:#164b91}
+html[data-skin="xp"] .btn-reject{background:linear-gradient(#f7a2a2,#c73a3a);color:#fff;border-color:#8f2525}
+html[data-skin="xp"] input,html[data-skin="xp"] select,html[data-skin="xp"] textarea{border:1px solid #7f9db9;border-radius:2px;background:#fff;color:#111}
+html[data-skin="xp"] .appearance-tools{background:linear-gradient(#fff,#ece9d8);border:1px solid #7f9db9;padding:7px;border-radius:3px;color:#111}
+html[data-skin="xp"] .secondary{background:linear-gradient(#fff 0%,#f4f2e8 55%,#d9d4c5 100%);color:#111!important;border:1px solid #003c74!important;opacity:1!important}
+html[data-skin="xp"] a{color:#003399}
+@media(max-width:600px){html[data-skin="xp"] .wrap{margin:8px;padding:10px}}
+
 </style></head><body>
 <div class="wrap"><header><h1>🛡 Адмін-панель</h1><div class="appearance-tools"><label for="site-skin">🎨 Стиль сайту</label><select id="site-skin"><option value="modern">Сучасний</option><option value="xp">Windows XP</option></select></div><div style="display:flex;gap:8px"><button class="btn" id="btn-refresh" style="background:var(--acc);color:#fff">↻ Оновити</button><a href="app.html" class="btn" style="background:var(--line);color:var(--ink);text-decoration:none">← На сайт</a></div></header>
 <div class="stats" id="stats"><div class="stat"><div class="stat-value" id="stat-total">—</div><div class="stat-label">Всього пакетів</div></div><div class="stat"><div class="stat-value" id="stat-pending">—</div><div class="stat-label">На модерації</div></div><div class="stat"><div class="stat-value" id="stat-approved">—</div><div class="stat-label">Схвалено</div></div><div class="stat"><div class="stat-value" id="stat-users">—</div><div class="stat-label">Користувачів</div></div></div>
@@ -85,12 +103,6 @@ async function approvePack(id){if(!confirm('Схвалити цей пакет?'
 .appearance-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
 .appearance-tools label{font-size:13px;font-weight:700;margin:0}
 .appearance-tools select{width:auto;min-width:130px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit}
-html[data-skin="xp"] body{font-family:Tahoma,Verdana,sans-serif;background:#ece9d8;color:#000}
-html[data-skin="xp"] .card,html[data-skin="xp"] .stat,html[data-skin="xp"] .pack-card,html[data-skin="xp"] .modal-content{background:#fff;color:#000;border:1px solid #7f9db9;border-radius:4px;box-shadow:none}
-html[data-skin="xp"] h1,html[data-skin="xp"] h2,html[data-skin="xp"] h3{font-family:Tahoma,Verdana,sans-serif;color:#003399}
-html[data-skin="xp"] button,html[data-skin="xp"] .btn{border-radius:3px}
-html[data-skin="xp"] input,html[data-skin="xp"] select,html[data-skin="xp"] textarea{border:1px solid #7f9db9;border-radius:2px;background:#fff;color:#000}
-html[data-skin="xp"] .appearance-tools{background:linear-gradient(#fff,#ece9d8);border:1px solid #7f9db9;padding:7px;border-radius:3px}
 </style>
 <script>
 (()=>{const root=document.documentElement,key='siteSet';let set={skin:'modern',bg:'auto'};try{set={...set,...JSON.parse(localStorage.getItem(key)||'{}')}}catch(e){}const apply=()=>{root.dataset.skin=set.skin;const el=document.getElementById('site-skin');if(el)el.value=set.skin};apply();const el=document.getElementById('site-skin');if(el)el.addEventListener('change',()=>{set.skin=el.value;try{localStorage.setItem(key,JSON.stringify(set))}catch(e){}apply()})})();
