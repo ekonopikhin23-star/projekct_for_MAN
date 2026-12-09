@@ -31,6 +31,24 @@ input:focus{outline:3px solid var(--acc);outline-offset:1px;border-color:var(--a
 [hidden]{display:none!important}
 
 
+
+/* Windows XP skin aligned with the main app */
+html[data-skin="xp"] body{font-family:Tahoma,Verdana,"Segoe UI",sans-serif;background:#3a6ea5;color:#111}
+html[data-skin="xp"] .wrap{background:#ece9d8;border:1px solid #0831d9;box-shadow:2px 2px 8px #0008}
+html[data-skin="xp"] header{background:linear-gradient(180deg,#2b78d4 0%,#1656bd 48%,#0b3ca8 100%);color:#fff;padding:9px 12px;border:1px solid #6ba4e7;box-shadow:inset 0 1px #9cc7f5;margin-bottom:16px}
+html[data-skin="xp"] header h1,html[data-skin="xp"] header h2{color:#fff;text-shadow:1px 1px #123b82}
+html[data-skin="xp"] .card,html[data-skin="xp"] .stat,html[data-skin="xp"] .pack-card,html[data-skin="xp"] .modal-content{background:#fff;color:#111;border:1px solid #7f9db9;border-radius:4px;box-shadow:inset 0 1px #fff}
+html[data-skin="xp"] h1,html[data-skin="xp"] h2,html[data-skin="xp"] h3{font-family:Tahoma,Verdana,sans-serif;color:#003399}
+html[data-skin="xp"] button,html[data-skin="xp"] .btn{font-family:Tahoma,Verdana,sans-serif;border:1px solid #003c74;border-radius:3px;background:linear-gradient(#fff 0%,#f4f2e8 55%,#d9d4c5 100%);color:#111;box-shadow:inset 0 1px #fff}
+html[data-skin="xp"] button:hover,html[data-skin="xp"] .btn:hover{border-color:#e6a23c;box-shadow:inset 0 0 0 1px #ffcf65}
+html[data-skin="xp"] .primary,html[data-skin="xp"] .btn-approve{background:linear-gradient(#5da8f5,#1761c5);color:#fff;border-color:#164b91}
+html[data-skin="xp"] .btn-reject{background:linear-gradient(#f7a2a2,#c73a3a);color:#fff;border-color:#8f2525}
+html[data-skin="xp"] input,html[data-skin="xp"] select,html[data-skin="xp"] textarea{border:1px solid #7f9db9;border-radius:2px;background:#fff;color:#111}
+html[data-skin="xp"] .appearance-tools{background:linear-gradient(#fff,#ece9d8);border:1px solid #7f9db9;padding:7px;border-radius:3px;color:#111}
+html[data-skin="xp"] .secondary{background:linear-gradient(#fff 0%,#f4f2e8 55%,#d9d4c5 100%);color:#111!important;border:1px solid #003c74!important;opacity:1!important}
+html[data-skin="xp"] a{color:#003399}
+@media(max-width:600px){html[data-skin="xp"] .wrap{margin:8px;padding:10px}}
+
 </style>
 </head>
 <body>
@@ -146,12 +164,6 @@ for (const provider of ['github', 'google']) {
 .appearance-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
 .appearance-tools label{font-size:13px;font-weight:700;margin:0}
 .appearance-tools select{width:auto;min-width:130px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);font:inherit}
-html[data-skin="xp"] body{font-family:Tahoma,Verdana,sans-serif;background:#ece9d8;color:#000}
-html[data-skin="xp"] .card,html[data-skin="xp"] .stat,html[data-skin="xp"] .pack-card,html[data-skin="xp"] .modal-content{background:#fff;color:#000;border:1px solid #7f9db9;border-radius:4px;box-shadow:none}
-html[data-skin="xp"] h1,html[data-skin="xp"] h2,html[data-skin="xp"] h3{font-family:Tahoma,Verdana,sans-serif;color:#003399}
-html[data-skin="xp"] button,html[data-skin="xp"] .btn{border-radius:3px}
-html[data-skin="xp"] input,html[data-skin="xp"] select,html[data-skin="xp"] textarea{border:1px solid #7f9db9;border-radius:2px;background:#fff;color:#000}
-html[data-skin="xp"] .appearance-tools{background:linear-gradient(#fff,#ece9d8);border:1px solid #7f9db9;padding:7px;border-radius:3px}
 </style>
 <script>
 (()=>{const root=document.documentElement,key='siteSet';let set={skin:'modern',bg:'auto'};try{set={...set,...JSON.parse(localStorage.getItem(key)||'{}')}}catch(e){}const apply=()=>{root.dataset.skin=set.skin;const el=document.getElementById('site-skin');if(el)el.value=set.skin};apply();const el=document.getElementById('site-skin');if(el)el.addEventListener('change',()=>{set.skin=el.value;try{localStorage.setItem(key,JSON.stringify(set))}catch(e){}apply()})})();
