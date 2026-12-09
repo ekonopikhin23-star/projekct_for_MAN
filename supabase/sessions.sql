@@ -274,8 +274,6 @@ revoke all on function public.advance_quiz_session(uuid) from public, anon, auth
 revoke all on function public.submit_quiz_answer(text,uuid,integer,text) from public, anon, authenticated;
 revoke all on function public.get_quiz_session(text,uuid) from public, anon, authenticated;
 revoke all on function public.get_my_quiz_sessions() from public, anon, authenticated;
-revoke all on function public.finish_quiz_session(uuid) from public, anon, authenticated;
-
 grant execute on function public.create_quiz_session(text,jsonb,text,timestamptz) to authenticated;
 grant execute on function public.join_quiz_session(text,text) to anon, authenticated;
 grant execute on function public.start_quiz_session(uuid) to authenticated;
@@ -297,4 +295,5 @@ begin
   return jsonb_build_object('status','completed');
 end;
 $$;
+revoke all on function public.finish_quiz_session(uuid) from public, anon, authenticated;
 grant execute on function public.finish_quiz_session(uuid) to authenticated;
