@@ -77,8 +77,7 @@ create policy "quiz_answers_host_select" on public.quiz_answers
 -- Do not grant direct participant/table access. Anonymous students use RPCs with
 -- an unguessable per-participant token; correct answers remain server-side.
 revoke all on public.quiz_sessions, public.quiz_participants, public.quiz_answers from anon, authenticated;
-grant select, update on public.quiz_sessions to authenticated;
-grant select on public.quiz_participants, public.quiz_answers to authenticated;
+-- No direct table grants: all access is mediated by the security-definer RPCs.
 
 create or replace function public.create_quiz_session(
   p_title text,
