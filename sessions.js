@@ -128,7 +128,11 @@ $('#join-session').onclick = async () => {
 $('#join-code').value = codeFromUrl;
 $('#my-sessions').addEventListener('click', e => {
   const b=e.target.closest('[data-code]');
-  if (b) openHost(b.dataset.code);
+  if (!b) return;
+  const item=readSavedSessions().find(s=>s.code===b.dataset.code&&s.role===b.dataset.role);
+  if (b.dataset.role==='participant') {
+    if(item?.token) openParticipant(item.code,item.token);
+  } else openHost(b.dataset.code);
 });
 
 async function openHost(code) {
