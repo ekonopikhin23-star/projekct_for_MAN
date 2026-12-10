@@ -112,7 +112,7 @@ begin
   end loop;
   if coalesce((p_quiz_data->>'shuffle_questions')::boolean,true) then
     p_quiz_data := jsonb_set(p_quiz_data,'{qs}',(
-      select jsonb_agg(q order by random()) from jsonb_array_elements(p_quiz_data->'qs') q
+      select jsonb_agg(item order by random()) from jsonb_array_elements(p_quiz_data->'qs') as items(item)
     ));
   end if;
   p_quiz_data := p_quiz_data - 'shuffle_questions';
