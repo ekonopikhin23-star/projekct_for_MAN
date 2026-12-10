@@ -8,6 +8,8 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+const guestRequests = new Map<string, number[]>();
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -28,59 +30,50 @@ Deno.serve(async (req) => {
   }
 
   try {
-    // 1. Перевірка авторизації
+    // Генератор доступний гостям. Для авторизованих користувачів зберігаємо перевірку бану.
     const auth = req.headers.get("Authorization") || "";
-
-    if (!auth.startsWith("Bearer ")) {
-      return json({ error: "Потрібно увійти в акаунт." }, 401);
-    }
-
-    // 2. Отримання секретів
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
     const supabaseKey = Deno.env.get("SUPABASE_ANON_KEY");
     const groqKey = Deno.env.get("GROQ_API_KEY");
 
     if (!supabaseUrl || !supabaseKey || !groqKey) {
       console.error("Missing Supabase or Groq secrets");
-
-      return json({
-        error: "Не налаштовано GROQ_API_KEY або секрети Supabase.",
-      }, 500);
+      return json({ error: "Не налаштовано GROQ_API_KEY або секрети Supabase." }, 500);
     }
 
-    // 3. Перевірка користувача
-    const supabase = createClient(supabaseUrl, supabaseKey, {
-      global: {
-        headers: { Authorization: auth },
-      },
-    });
+    const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const now = Date.now();
+    const recent = (guestRequests.get(ip) || []).filter(t => now - t < 10 * 60 * 1000);
+    if (recent.length >= 12) {
+      return json({ error: "Забагато запитів. Спробуйте ще раз через кілька хвилин." }, 429);
+    }
+    recent.push(now);
+    guestRequests.set(ip, recent);
 
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      return json({ error: "Сесія недійсна. Увійдіть знову." }, 401);
+    let user: { id: string } | null = null;
+    if (auth.startsWith("Bearer ")) {
+      const supabase = createClient(supabaseUrl, supabaseKey, {
+        global: { headers: { Authorization: auth } },
+      });
+      const { data } = await supabase.auth.getUser();
+      user = data?.user ? { id: data.user.id } : null;
     }
 
-    // 4. Перевірка блокування
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("banned")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (profileError) {
-      console.error("Profile check error:", profileError);
-      return json({ error: "Не вдалося перевірити профіль." }, 500);
+    if (user) {
+      const supabase = createClient(supabaseUrl, supabaseKey);
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("banned")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (profileError) {
+        console.error("Profile check error:", profileError);
+        return json({ error: "Не вдалося перевірити профіль." }, 500);
+      }
+      if (profile?.banned) return json({ error: "Ваш акаунт заблоковано." }, 403);
     }
 
-    if (profile?.banned) {
-      return json({ error: "Ваш акаунт заблоковано." }, 403);
-    }
-
-    // 5. Отримання параметрів
+    // Отримання параметрів
     const body = await req.json();
 
     const kind =
