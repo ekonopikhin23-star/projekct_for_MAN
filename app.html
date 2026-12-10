@@ -1448,8 +1448,6 @@ async function generateWithAI(){
   btn.disabled=true;msg.textContent=book?"Аналізую зміст підручника, шукаю потрібний параграф і враховую його останні сторінки…":"ШІ створює матеріал… Це може зайняти до хвилини.";
   try{
     const {supabase}=await import("./supabase-client.js");
-    const {data:{session}}=await supabase.auth.getSession();
-    if(!session){throw new Error("Увійдіть в акаунт, щоб користуватися генератором.")}
     const {data,error}=await supabase.functions.invoke("generate-content",{body:{kind,topic,count,bookTitle:book?.title||"",bookSubject:book?.subject||"",bookText:book?bookExcerpt(book,topic):""}});
     if(error)throw error;
     if(!data||!data.result)throw new Error(data?.error||"ШІ повернув порожню відповідь.");
