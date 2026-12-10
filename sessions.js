@@ -28,16 +28,44 @@ function startPolling(fn) {
   poller = setInterval(fn, 2500);
 }
 
+function readSavedSessions() {
+  try { return JSON.parse(localStorage.getItem('quizSavedSessions') || '[]'); }
+  catch (_) { return []; }
+}
+function saveSessionRecord(record) {
+  const all=readSavedSessions().filter(x=>!(x.code===record.code && x.role===record.role));
+  all.unshift(record);
+  localStorage.setItem('quizSavedSessions',JSON.stringify(all.slice(0,40)));
+}
 async function loadMySessions() {
-  const { data, error } = await supabase.rpc('get_my_quiz_sessions');
-  if (error) throw error;
-  const items = Array.isArray(data) ? data : [];
-  $('#my-sessions').innerHTML = items.length ? items.slice(0,12).map(s => `
-    <button class="history-item" data-code="${esc(s.code)}">
-      <span><b>${esc(s.title)}</b><small>${esc(modeName(s.mode))} · ${esc(s.status==='completed'?'Завершено':s.status==='active'?'Активна':'Очікує запуску')}</small></span>
+  const saved=readSavedSessions();
+  let remote=[];
+  try {
+    const {data:{user}}=await supabase.auth.getUser();
+    if(user) {
+      const {data,error}=await supabase.rpc('get_my_quiz_sessions');
+      if(!error && Array.isArray(data)) remote=data.map(s=>({...s,role:'host'}));
+    }
+  } catch (_) {}
+  const byKey=new Map();
+  [...saved,...remote].forEach(s=>byKey.set(s.role+':'+s.code,s));
+  const items=[...byKey.values()].slice(0,30);
+  const hostItems=items.filter(s=>s.role==='host');
+  const participantItems=items.filter(s=>s.role==='participant');
+  const render=(s,role)=>`
+    <button class="history-item" data-code="${esc(s.code)}" data-role="${role}">
+      <span><b>${esc(s.title||'Сесія '+s.code)}</b><small>${role==='host'?'Ведучий':'Учасник'} · ${esc(modeName(s.mode))} · ${esc(s.status==='completed'?'Завершено':s.status==='active'?'Активна':'Очікує запуску')}</small></span>
       <strong>${esc(s.code)}</strong>
-    </button>`).join('') : '<p class="muted">Поки немає створених сесій.</p>';
-  $('#my-sessions').querySelectorAll('[data-code]').forEach(b => b.onclick = () => openHost(b.dataset.code));
+    </button>`;
+  $('#my-sessions').innerHTML=(items.length
+    ? (hostItems.length?'<p class="eyebrow">Мої кімнати</p>'+hostItems.map(s=>render(s,'host')).join(''):'')
+      +(participantItems.length?'<p class="eyebrow">Тести, до яких я приєднався</p>'+participantItems.map(s=>render(s,'participant')).join(''):'')
+    : '<p class="muted">Після створення або приєднання сесії вона з’явиться тут і залишиться після повторного відкриття сторінки.</p>');
+  $('#my-sessions').querySelectorAll('[data-code]').forEach(b => b.onclick = () => {
+    const item=items.find(s=>s.code===b.dataset.code && s.role===b.dataset.role);
+    if(b.dataset.role==='participant') openParticipant(item.code,item.token);
+    else openHost(item.code);
+  });
 }
 
 function renderDraft() {
@@ -76,6 +104,7 @@ $('#create-session').onclick = async () => {
     localStorage.removeItem('sessionQuizDraft');
     draft = null;
     localStorage.setItem('quizHost:' + data.code, data.host_token);
+    saveSessionRecord({role:'host',code:data.code,host_token:data.host_token,title:$('#session-title').value.trim(),mode,status:'lobby',created_at:new Date().toISOString()});
     note('Сесію створено. Код для учасників: ' + data.code + '. Збережи ключ ведучого для повернення до кімнати.');
     await openHost(data.code);
     await loadMySessions();
@@ -90,6 +119,7 @@ $('#join-session').onclick = async () => {
     const { data, error } = await supabase.rpc('join_quiz_session', { p_code: code, p_nickname: nickname });
     if (error) throw error;
     localStorage.setItem('quizParticipant:' + data.code, data.token);
+    saveSessionRecord({role:'participant',code:data.code,token:data.token,title:data.title,mode:data.mode,status:data.status,nickname});
     note('Ви приєдналися до сесії ' + data.title + '.');
     await openParticipant(data.code, data.token);
   } catch (e) { note(e.message || 'Не вдалося приєднатися.', true); }
@@ -111,6 +141,9 @@ async function openHost(code) {
     try {
       const { data, error } = await supabase.rpc('get_quiz_session', { p_code: code, p_token: null, p_host_token: hostToken });
       if (error) throw error;
+      const saved=readSavedSessions();
+      const idx=saved.findIndex(x=>x.code===code&&x.role==='host');
+      if(idx>=0){saved[idx].title=data.title;saved[idx].mode=data.mode;saved[idx].status=data.status;localStorage.setItem('quizSavedSessions',JSON.stringify(saved));}
       renderHost(data, code);
     } catch(e) { note(e.message || 'Не вдалося оновити сесію.', true); }
   });
@@ -160,6 +193,7 @@ async function deleteSession(id,code) {
     const {error}=await supabase.rpc('delete_quiz_session',{p_session_id:id,p_host_token:current?.hostToken||null});
     if(error) throw error;
     localStorage.removeItem('quizHost:'+code);
+    localStorage.setItem('quizSavedSessions',JSON.stringify(readSavedSessions().filter(x=>x.code!==code)));
     stopPolling(); current=null; $('#room').hidden=true;
     note('Тест і всі його результати видалено.');
     await loadMySessions().catch(()=>{});
@@ -180,6 +214,9 @@ async function openParticipant(code, token) {
     try {
       const { data, error } = await supabase.rpc('get_quiz_session', { p_code: code, p_token: token });
       if (error) throw error;
+      const saved=readSavedSessions();
+      const idx=saved.findIndex(x=>x.code===code&&x.role==='participant');
+      if(idx>=0){saved[idx].title=data.title;saved[idx].mode=data.mode;saved[idx].status=data.status;localStorage.setItem('quizSavedSessions',JSON.stringify(saved));}
       renderParticipant(data, code, token);
     } catch(e) { note(e.message || 'Не вдалося оновити тест.', true); }
   });
@@ -229,9 +266,13 @@ $('#back-app').onclick=()=>{stopPolling();location.href='app.html';};
 window.addEventListener('beforeunload',stopPolling);
 
 renderDraft();
-supabase.auth.getUser().then(async({data})=>{
-  if(data.user) await loadMySessions().catch(e=>note(e.message,true));
-}).catch(()=>{});
+loadMySessions().catch(e=>note(e.message,true));
 const rememberedToken = codeFromUrl ? localStorage.getItem('quizParticipant:'+codeFromUrl) : null;
 if (codeFromUrl && rememberedToken) openParticipant(codeFromUrl,rememberedToken);
 else if (codeFromUrl && localStorage.getItem('quizHost:' + codeFromUrl)) openHost(codeFromUrl);
+else {
+  const saved=readSavedSessions();
+  const last=saved[0];
+  if(last?.role==='host' && localStorage.getItem('quizHost:'+last.code)) openHost(last.code);
+  else if(last?.role==='participant' && localStorage.getItem('quizParticipant:'+last.code)) openParticipant(last.code,last.token||localStorage.getItem('quizParticipant:'+last.code));
+}
