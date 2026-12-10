@@ -1374,27 +1374,10 @@ const okc=c=>/^#[0-9a-f]{6}$/i.test(c)?c:"#1c7ed6";
 const entOf=d=>d&&d.format=="quiz-geo-pack"&&(d.kind=="theme"||d.kind=="map")&&typeof d.title=="string"?{title:d.title,icon:d.icon,color:d.color,kind:d.kind,n:d.kind=="map"?(d.map||[]).length:((d.theme||{}).qs||[]).length,desc:d.desc||"",author:d.author||"",ts:+d.ts||0}:null;
 
 async function showShop(msg){
-  S.innerHTML=`<h2>🛠 Майстерня</h2><p class="sub">Створюй квізи, карти та власну бібліотеку шкільних підручників.</p>
+  S.innerHTML=`<h2>🛠 Майстерня</h2><p class="sub">Створюй, переглядай та публікуй власні квізи й карти.</p>
   <div class="toolbar"><input type="text" id="sq" placeholder="Пошук" value="${esc(SF.q)}" aria-label="Пошук"><select id="sk" aria-label="Тип"><option value="all">Усе</option><option value="theme">Теми квізів</option><option value="map">Питання на карті</option></select><select id="so" aria-label="Сортування"><option value="new">Нові</option><option value="az">За назвою</option></select><button class="btn ghost sm" id="sr">↻ Оновити</button></div>
   <div class="res fm" role="status"></div><div class="shopgrid" id="pg">Завантаження…</div><div id="pubbox"></div>`;
   ss("#sk").value=SF.kind;ss("#so").value=SF.sort;ss(".fm").textContent=msg||"";
-  drawBooks();
-  ss("#booksave").onclick=async()=>{
-    const title=ss("#booktitle").value.trim(),subject=ss("#booksubject").value.trim(),file=ss("#bookfile").files[0],status=ss("#bookstatus");
-    if(!title||!file){status.textContent="Вкажи назву книжки та вибери файл.";return}
-    if(BOOKS.length>=8){status.textContent="Можна зберігати до 8 книжок. Видали одну, щоб додати іншу.";return}
-    const btn=ss("#booksave");btn.disabled=true;status.textContent="Читаю підручник і зберігаю межі сторінок…";
-    try{
-      const text=await extractBookText(file);
-      if(text.trim().length<100)throw new Error("У файлі замало тексту для створення квізу.");
-      BOOKS.push({title,subject,text,filename:file.name});
-      if(!saveBooks()){BOOKS.pop();throw new Error("Не вистачає місця в сховищі браузера. Спробуй файл меншого розміру.");}
-      ss("#booktitle").value="";ss("#booksubject").value="";ss("#bookfile").value="";
-      drawBooks();
-      status.textContent="Книжки — Coming soon. Підтримка їх у генераторі поки готується.";
-    }catch(e){status.textContent=e.message||"Не вдалося прочитати файл."}
-    finally{btn.disabled=false}
-  };
   ss("#sq").oninput=e=>{SF.q=e.target.value;grid()};ss("#sk").onchange=e=>{SF.kind=e.target.value;grid()};ss("#so").onchange=e=>{SF.sort=e.target.value;grid()};
   ss("#sr").onclick=()=>showShop();
   try{
