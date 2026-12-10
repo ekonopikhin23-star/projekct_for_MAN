@@ -180,40 +180,46 @@ r — радіус відповіді в кілометрах від 10 до 100
 `;
     }
 
-    // 7. Запит до Groq
-    const response = await fetch(
-      "https://api.groq.com/openai/v1/chat/completions",
+    // 7. Запит до Groq. Якщо модель не проходить JSON-валідацію,
+    // повторюємо запит до резервної моделі з більшим лімітом відповіді.
+    const messages = [
       {
+        role: "system",
+        content: `
+Ти — україномовний генератор навчальних матеріалів.
+Поверни лише один валідний JSON-об'єкт без Markdown, коментарів чи тексту до/після JSON.
+Дотримуйся точної структури, яку задав користувач. Усі рядки мають бути коректно екрановані.
+Не додавай зайвих полів. Не обрізай JSON і не завершуй відповідь до закриття всіх дужок.
+Якщо даних недостатньо, поверни JSON з полем "error".
+`,
+      },
+      { role: "user", content: instructions },
+    ];
+
+    const requestGroq = (model: string, maxTokens: number) =>
+      fetch("https://api.groq.com/openai/v1/chat/completions", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${groqKey}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "openai/gpt-oss-20b",
-          messages: [
-            {
-              role: "system",
-              content: `
-Ти — україномовний генератор навчальних матеріалів.
-Усі поля відповіді мають бути українською мовою. Не вигадуй фактів і не приписуй підручнику інформацію, якої немає в переданому тексті.
-Якщо користувач вибрав підручник, дотримуйся його тексту як основного джерела. Аналізуй позначки сторінок, увесь переданий фрагмент і його завершення. Якщо потрібного розділу немає в наданому фрагменті, поверни зрозуміле повідомлення про недостатність матеріалу у форматі JSON.
-Поверни лише валідний JSON відповідно до заданої структури.
-`,
-            },
-            {
-              role: "user",
-              content: instructions,
-            },
-          ],
-          response_format: {
-            type: "json_object",
-          },
-          max_completion_tokens: 1100,
-          temperature: 0.4,
+          model,
+          messages,
+          response_format: { type: "json_object" },
+          max_completion_tokens: maxTokens,
+          temperature: 0.2,
         }),
-      },
-    );
+      });
+
+    let response = await requestGroq("openai/gpt-oss-20b", 2200);
+    if (!response.ok && response.status === 400) {
+      const firstError = await response.clone().text();
+      if (firstError.includes("json_validate_failed")) {
+        console.warn("Groq JSON validation failed; retrying with fallback model.");
+        response = await requestGroq("llama-3.3-70b-versatile", 2200);
+      }
+    }
 
     // 8. Обробка помилок Groq
     if (!response.ok) {
@@ -238,7 +244,7 @@ r — радіус відповіді в кілометрах від 10 до 100
       }
 
       return json({
-        error: "Помилка Groq API. Перевірте налаштування.",
+        error: "Groq не зміг сформувати валідний JSON (HTTP " + response.status + "). Спробуйте скоротити тему або повторити запит.",
       }, 502);
     }
 
