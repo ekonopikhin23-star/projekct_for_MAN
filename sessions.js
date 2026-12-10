@@ -59,8 +59,6 @@ $('#mode').addEventListener('change', () => {
 $('#create-session').onclick = async () => {
   try {
     if (!draft) throw new Error('Спочатку оберіть квіз на головній сторінці.');
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) throw new Error('Для створення сесій потрібно увійти в акаунт.');
     const mode = $('#mode').value;
     let dueAt = null;
     if (mode === 'homework') {
@@ -77,7 +75,8 @@ $('#create-session').onclick = async () => {
     if (error) throw error;
     localStorage.removeItem('sessionQuizDraft');
     draft = null;
-    note('Сесію створено. Надішли учасникам код ' + data.code + '.');
+    localStorage.setItem('quizHost:' + data.code, data.host_token);
+    note('Сесію створено. Код для учасників: ' + data.code + '. Збережи ключ ведучого для повернення до кімнати.');
     await openHost(data.code);
     await loadMySessions();
   } catch (e) { note(e.message || 'Не вдалося створити сесію.', true); }
@@ -106,10 +105,11 @@ async function openHost(code) {
   stopPolling();
   $('#room').hidden = false;
   $('#room').scrollIntoView({behavior:'smooth',block:'start'});
-  current = { role:'host', code };
+  const hostToken = localStorage.getItem('quizHost:' + code);
+  current = { role:'host', code, hostToken };
   startPolling(async () => {
     try {
-      const { data, error } = await supabase.rpc('get_quiz_session', { p_code: code, p_token: null });
+      const { data, error } = await supabase.rpc('get_quiz_session', { p_code: code, p_token: null, p_host_token: hostToken });
       if (error) throw error;
       renderHost(data, code);
     } catch(e) { note(e.message || 'Не вдалося оновити сесію.', true); }
@@ -140,7 +140,7 @@ function renderHost(data, code) {
   $('#copy-code')?.addEventListener('click',()=>navigator.clipboard?.writeText(code).then(()=>note('Код скопійовано.')).catch(()=>note('Код сесії: '+code)));
 }
 async function hostAction(fn,id) {
-  try { const {error}=await supabase.rpc(fn,{p_session_id:id}); if(error)throw error; note('Зміни збережено.'); }
+  try { const {error}=await supabase.rpc(fn,{p_session_id:id,p_host_token:current?.hostToken||null}); if(error)throw error; note('Зміни збережено.'); }
   catch(e){note(e.message||'Дія не виконалася.',true);}
 }
 
@@ -208,3 +208,4 @@ supabase.auth.getUser().then(async({data})=>{
 }).catch(()=>{});
 const rememberedToken = codeFromUrl ? localStorage.getItem('quizParticipant:'+codeFromUrl) : null;
 if (codeFromUrl && rememberedToken) openParticipant(codeFromUrl,rememberedToken);
+else if (codeFromUrl && localStorage.getItem('quizHost:' + codeFromUrl)) openHost(codeFromUrl);
