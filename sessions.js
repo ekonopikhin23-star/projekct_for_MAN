@@ -65,7 +65,7 @@ $('#create-session').onclick = async () => {
       if (!$('#deadline').value) throw new Error('Встановіть термін виконання.');
       dueAt = new Date($('#deadline').value).toISOString();
     }
-    const quizData = { qs: draft.qs.map(q => ({ q: String(q.q || '').slice(0,500), o: (q.o || []).slice(0,4).map(x=>String(x).slice(0,300)) })) };
+    const quizData = { qs: draft.qs.map(q => ({ q: String(q.q || '').slice(0,500), o: (q.o || []).slice(0,4).map(x=>String(x).slice(0,300)) })) , shuffle_questions: $('#shuffle-questions')?.checked !== false };
     const { data, error } = await supabase.rpc('create_quiz_session', {
       p_title: $('#session-title').value.trim(),
       p_quiz_data: quizData,
@@ -131,13 +131,39 @@ function renderHost(data, code) {
       <button class="secondary" id="copy-code">Копіювати код</button>
     </div>
     <h3>Учасники та результати</h3>
-    ${data.participants.length?'<div class="results">'+data.participants.map((p,i)=>`<div class="result-row"><b>${i+1}. ${esc(p.nickname)}</b><span>${p.score} балів ${p.completed?'· завершив':''}</span></div>`).join('')+'</div>':'<p class="muted">Ще ніхто не приєднався.</p>'}
-    ${data.status==='completed'?'<p class="success">Сесію завершено. Результати збережені.</p>':''}
+    ${data.participants.length?'<div class="results">'+data.participants.map((p,i)=>`<div class="result-row"><b>${i+1}. ${esc(p.nickname)}</b><span>${p.score} балів · ${p.answered||0}/${data.total} відповідей ${p.completed?'· завершив': ''}</span></div>`).join('')+'</div>':'<p class="muted">Ще ніхто не приєднався.</p>'}
+    ${data.status==='completed'?'<p class="success">Сесію завершено. Результати збережені.</p><div class="row"><button class="secondary" id="view-report">Переглянути відповіді учнів</button><button class="secondary" id="delete-session">Видалити тест</button></div><div id="session-report"></div>':''}
   `;
   $('#host-start')?.addEventListener('click', async()=>hostAction('start_quiz_session',data.id));
   $('#host-next')?.addEventListener('click', async()=>hostAction('advance_quiz_session',data.id));
   $('#host-finish')?.addEventListener('click', async()=>hostAction('finish_quiz_session',data.id));
   $('#copy-code')?.addEventListener('click',()=>navigator.clipboard?.writeText(code).then(()=>note('Код скопійовано.')).catch(()=>note('Код сесії: '+code)));
+  $('#view-report')?.addEventListener('click',()=>loadSessionReport(code));
+  $('#delete-session')?.addEventListener('click',()=>deleteSession(data.id,code));
+}
+async function loadSessionReport(code) {
+  const target=$('#session-report');
+  target.innerHTML='<p class="muted">Завантаження відповідей…</p>';
+  try {
+    const {data,error}=await supabase.rpc('get_quiz_session_report',{p_code:code,p_host_token:current?.hostToken||null});
+    if(error) throw error;
+    target.innerHTML=(data.participants||[]).map(p=>`
+      <section class="question-host">
+        <h3>${esc(p.nickname)} — ${p.score} балів</h3>
+        ${(p.answers||[]).map((a,i)=>`<div class="result-row"><div><b>${i+1}. ${esc(a.question)}</b><br><span>Відповідь: ${esc(a.answer||'Не відповів')} · Правильна: ${esc(a.correct_answer)}</span></div><strong class="${a.is_correct?'success':''}">${a.is_correct?'✓':'✗'}</strong></div>`).join('')||'<p class="muted">Відповідей поки немає.</p>'}
+      </section>`).join('')||'<p class="muted">Учасників поки немає.</p>';
+  } catch(e) { target.innerHTML='<p class="notice bad">'+esc(e.message)+'</p>'; }
+}
+async function deleteSession(id,code) {
+  if(!confirm('Видалити тест і всі відповіді учасників? Цю дію неможливо скасувати.')) return;
+  try {
+    const {error}=await supabase.rpc('delete_quiz_session',{p_session_id:id,p_host_token:current?.hostToken||null});
+    if(error) throw error;
+    localStorage.removeItem('quizHost:'+code);
+    stopPolling(); current=null; $('#room').hidden=true;
+    note('Тест і всі його результати видалено.');
+    await loadMySessions().catch(()=>{});
+  } catch(e) { note(e.message||'Не вдалося видалити тест.',true); }
 }
 async function hostAction(fn,id) {
   try { const {error}=await supabase.rpc(fn,{p_session_id:id,p_host_token:current?.hostToken||null}); if(error)throw error; note('Зміни збережено.'); }
