@@ -1376,18 +1376,6 @@ const entOf=d=>d&&d.format=="quiz-geo-pack"&&(d.kind=="theme"||d.kind=="map")&&t
 async function showShop(msg){
   S.innerHTML=`<h2>🛠 Майстерня</h2><p class="sub">Створюй квізи, карти та власну бібліотеку шкільних підручників.</p>
   <div class="toolbar"><input type="text" id="sq" placeholder="Пошук" value="${esc(SF.q)}" aria-label="Пошук"><select id="sk" aria-label="Тип"><option value="all">Усе</option><option value="theme">Теми квізів</option><option value="map">Питання на карті</option></select><select id="so" aria-label="Сортування"><option value="new">Нові</option><option value="az">За назвою</option></select><button class="btn ghost sm" id="sr">↻ Оновити</button></div>
-  <section class="stage" style="margin:14px 0">
-    <div class="sh"><b>📚 Мої шкільні підручники</b><span class="soon">COMING SOON</span></div>
-    <p class="sub">Додай підручник у PDF, TXT або MD. Текст із нього зберігатиметься у твоєму браузері й використовуватиметься для генерації квізів.</p>
-    <div class="pubf" style="max-width:100%">
-      <input id="booktitle" type="text" maxlength="100" placeholder="Назва книжки, наприклад Біологія — 8 клас">
-      <input id="booksubject" type="text" maxlength="50" placeholder="Предмет, наприклад Біологія">
-      <label class="f"><span>Файл підручника (PDF, TXT або MD)</span><input id="bookfile" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown"></label>
-      <button class="btn" id="booksave">＋ Додати книжку</button>
-      <div class="res" id="bookstatus" role="status"></div>
-    </div>
-    <div id="booklist"></div>
-  </section>
   <div class="res fm" role="status"></div><div class="shopgrid" id="pg">Завантаження…</div><div id="pubbox"></div>`;
   ss("#sk").value=SF.kind;ss("#so").value=SF.sort;ss(".fm").textContent=msg||"";
   drawBooks();
@@ -1459,7 +1447,7 @@ async function generateWithAI(){
       const name=clean(t.name).slice(0,30);
       const item={name,icon:"🤖",color:COL[3],qs};
       const old=C.findIndex(x=>x.name===name);if(old>=0)C[old]=item;else C.push(item);
-      saveC();msg.textContent="Квіз створено! Він збережений у твоїх темах. Можеш відкрити вкладку «Квіз», відредагувати його та опублікувати з майстерні.";
+      saveC();tab("q");themes();msg.textContent="Квіз створено! Список тем автоматично оновлено.";
     }else{
       const points=data.result.points;
       if(!Array.isArray(points)||points.length<3)throw new Error("ШІ повернув некоректну карту. Спробуйте ще раз.");
@@ -1470,7 +1458,7 @@ async function generateWithAI(){
         CM.push({n:clean(p.n).slice(0,40),c:clean(p.c),x,y,r:rad});added++;
       });
       if(added<3)throw new Error("Не вдалося отримати достатньо точок із координатами.");
-      saveM();msg.textContent="Карту створено! Перевір точки у вкладці «Де це?», за потреби відредагуй їх і опублікуй із майстерні.";
+      saveM();tab("g");geoMenu();msg.textContent="Карту створено! Список карт автоматично оновлено.";
     }
     $("#aitopic").value="";
     if(book)msg.textContent="Квіз за підручником «"+book.title+"» створено й збережено у твоїх темах.";
