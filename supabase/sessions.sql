@@ -110,6 +110,12 @@ begin
     v_code := upper(substr(replace(gen_random_uuid()::text,'-',''),1,6));
     exit when not exists(select 1 from public.quiz_sessions where code=v_code);
   end loop;
+  if coalesce((p_quiz_data->>'shuffle_questions')::boolean,true) then
+    p_quiz_data := jsonb_set(p_quiz_data,'{qs}',(
+      select jsonb_agg(q order by random()) from jsonb_array_elements(p_quiz_data->'qs') q
+    ));
+  end if;
+  p_quiz_data := p_quiz_data - 'shuffle_questions';
   insert into public.quiz_sessions(code,host_id,host_token,title,mode,quiz_data,due_at)
   values(v_code,v_uid,v_host_token,left(trim(p_title),100),p_mode,p_quiz_data,p_due_at)
   returning id into v_id;
@@ -239,7 +245,7 @@ begin
   v_host := (auth.uid() is not null and auth.uid()=v_session.host_id) or (p_host_token is not null and p_host_token=v_session.host_token);
   v_total:=jsonb_array_length(v_session.quiz_data->'qs');
   if v_host then
-    select coalesce(jsonb_agg(jsonb_build_object('nickname',p.nickname,'score',p.score,'completed',p.completed_at is not null) order by p.score desc,p.joined_at), '[]'::jsonb)
+    select coalesce(jsonb_agg(jsonb_build_object('nickname',p.nickname,'score',p.score,'completed',p.completed_at is not null,'answered',(select count(*)::integer from public.quiz_answers a where a.participant_id=p.id)) order by p.score desc,p.joined_at), '[]'::jsonb)
       into v_result from public.quiz_participants p where p.session_id=v_session.id;
     v_index:=least(v_session.current_index,v_total-1);
     v_q:=v_session.quiz_data->'qs'->v_index;
@@ -305,3 +311,52 @@ end;
 $$;
 revoke all on function public.finish_quiz_session(uuid,uuid) from public, anon, authenticated;
 grant execute on function public.finish_quiz_session(uuid,uuid) to anon, authenticated;
+
+
+drop function if exists public.get_quiz_session_report(text,uuid);
+create or replace function public.get_quiz_session_report(p_code text,p_host_token uuid)
+returns jsonb
+language plpgsql security definer set search_path=public
+as $$
+declare v_session public.quiz_sessions%rowtype; v_result jsonb;
+begin
+  select * into v_session from public.quiz_sessions where code=upper(trim(p_code));
+  if not found or p_host_token is null or p_host_token<>v_session.host_token then
+    raise exception 'Немає доступу до звіту цієї сесії.';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'nickname',p.nickname,'score',p.score,'completed',p.completed_at is not null,
+    'answers',coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'question',q.value->>'q',
+        'answer',a.answer_text,
+        'correct_answer',q.value->'o'->>0,
+        'is_correct',a.is_correct
+      ) order by a.question_index)
+      from public.quiz_answers a
+      join lateral (select v_session.quiz_data->'qs'->a.question_index as value) q on true
+      where a.participant_id=p.id
+    ),'[]'::jsonb)
+  ) order by p.score desc,p.joined_at),'[]'::jsonb)
+  into v_result from public.quiz_participants p where p.session_id=v_session.id;
+  return jsonb_build_object('participants',v_result);
+end;
+$$;
+
+drop function if exists public.delete_quiz_session(uuid,uuid);
+create or replace function public.delete_quiz_session(p_session_id uuid,p_host_token uuid)
+returns jsonb
+language plpgsql security definer set search_path=public
+as $$
+begin
+  delete from public.quiz_sessions
+  where id=p_session_id and host_token=p_host_token;
+  if not found then raise exception 'Не вдалося видалити тест: перевір ключ ведучого.'; end if;
+  return jsonb_build_object('deleted',true);
+end;
+$$;
+
+revoke all on function public.get_quiz_session_report(text,uuid) from public,anon,authenticated;
+grant execute on function public.get_quiz_session_report(text,uuid) to anon,authenticated;
+revoke all on function public.delete_quiz_session(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.delete_quiz_session(uuid,uuid) to anon,authenticated;
