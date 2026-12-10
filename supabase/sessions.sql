@@ -7,7 +7,8 @@ create extension if not exists pgcrypto;
 create table if not exists public.quiz_sessions (
   id uuid primary key default gen_random_uuid(),
   code text not null unique,
-  host_id uuid not null references auth.users(id) on delete cascade,
+  host_id uuid references auth.users(id) on delete cascade,
+  host_token uuid not null default gen_random_uuid(),
   title text not null check (char_length(title) between 1 and 100),
   mode text not null check (mode in ('live','self','homework')),
   status text not null default 'lobby' check (status in ('lobby','active','completed')),
@@ -18,6 +19,9 @@ create table if not exists public.quiz_sessions (
   started_at timestamptz,
   finished_at timestamptz
 );
+
+alter table public.quiz_sessions alter column host_id drop not null;
+alter table public.quiz_sessions add column if not exists host_token uuid not null default gen_random_uuid();
 
 create table if not exists public.quiz_participants (
   id uuid primary key default gen_random_uuid(),
@@ -89,11 +93,11 @@ language plpgsql security definer set search_path = public
 as $$
 declare
   v_uid uuid := auth.uid();
+  v_host_token uuid := gen_random_uuid();
   v_code text;
   v_id uuid;
   v_count integer;
 begin
-  if v_uid is null then raise exception 'Увійдіть, щоб створити сесію.'; end if;
   if p_mode not in ('live','self','homework') then raise exception 'Невідомий режим тестування.'; end if;
   if jsonb_typeof(p_quiz_data->'qs') <> 'array' then raise exception 'У квізі немає списку запитань.'; end if;
   v_count := jsonb_array_length(p_quiz_data->'qs');
@@ -106,10 +110,10 @@ begin
     v_code := upper(substr(replace(gen_random_uuid()::text,'-',''),1,6));
     exit when not exists(select 1 from public.quiz_sessions where code=v_code);
   end loop;
-  insert into public.quiz_sessions(code,host_id,title,mode,quiz_data,due_at)
-  values(v_code,v_uid,left(trim(p_title),100),p_mode,p_quiz_data,p_due_at)
+  insert into public.quiz_sessions(code,host_id,host_token,title,mode,quiz_data,due_at)
+  values(v_code,v_uid,v_host_token,left(trim(p_title),100),p_mode,p_quiz_data,p_due_at)
   returning id into v_id;
-  return jsonb_build_object('id',v_id,'code',v_code,'title',left(trim(p_title),100),'mode',p_mode,'status','lobby');
+  return jsonb_build_object('id',v_id,'code',v_code,'title',left(trim(p_title),100),'mode',p_mode,'status','lobby','host_token',v_host_token);
 end;
 $$;
 
@@ -135,27 +139,29 @@ exception when unique_violation then
 end;
 $$;
 
-create or replace function public.start_quiz_session(p_session_id uuid)
+drop function if exists public.start_quiz_session(uuid);
+create or replace function public.start_quiz_session(p_session_id uuid, p_host_token uuid default null)
 returns jsonb
 language plpgsql security definer set search_path = public
 as $$
 declare v_session public.quiz_sessions%rowtype;
 begin
   update public.quiz_sessions set status='active',started_at=coalesce(started_at,now()),current_index=0
-  where id=p_session_id and host_id=auth.uid() and status='lobby'
+  where id=p_session_id and (host_id=auth.uid() or host_token=p_host_token) and status='lobby'
   returning * into v_session;
   if not found then raise exception 'Не вдалося запустити сесію.'; end if;
   return jsonb_build_object('id',v_session.id,'status',v_session.status);
 end;
 $$;
 
-create or replace function public.advance_quiz_session(p_session_id uuid)
+drop function if exists public.advance_quiz_session(uuid);
+create or replace function public.advance_quiz_session(p_session_id uuid, p_host_token uuid default null)
 returns jsonb
 language plpgsql security definer set search_path = public
 as $$
 declare v_session public.quiz_sessions%rowtype; v_total integer;
 begin
-  select * into v_session from public.quiz_sessions where id=p_session_id and host_id=auth.uid() for update;
+  select * into v_session from public.quiz_sessions where id=p_session_id and (host_id=auth.uid() or host_token=p_host_token) for update;
   if not found then raise exception 'Сесію не знайдено або немає доступу.'; end if;
   v_total:=jsonb_array_length(v_session.quiz_data->'qs');
   if v_session.status <> 'active' then raise exception 'Сесія не активна.'; end if;
@@ -212,7 +218,8 @@ begin
 end;
 $$;
 
-create or replace function public.get_quiz_session(p_code text, p_token uuid default null)
+drop function if exists public.get_quiz_session(text,uuid);
+create or replace function public.get_quiz_session(p_code text, p_token uuid default null, p_host_token uuid default null)
 returns jsonb
 language plpgsql security definer set search_path = public
 as $$
@@ -229,7 +236,7 @@ declare
 begin
   select * into v_session from public.quiz_sessions where code=upper(trim(p_code));
   if not found then raise exception 'Сесію не знайдено.'; end if;
-  v_host := auth.uid() is not null and auth.uid()=v_session.host_id;
+  v_host := (auth.uid() is not null and auth.uid()=v_session.host_id) or (p_host_token is not null and p_host_token=v_session.host_token);
   v_total:=jsonb_array_length(v_session.quiz_data->'qs');
   if v_host then
     select coalesce(jsonb_agg(jsonb_build_object('nickname',p.nickname,'score',p.score,'completed',p.completed_at is not null) order by p.score desc,p.joined_at), '[]'::jsonb)
@@ -269,31 +276,32 @@ $$;
 
 revoke all on function public.create_quiz_session(text,jsonb,text,timestamptz) from public, anon, authenticated;
 revoke all on function public.join_quiz_session(text,text) from public, anon, authenticated;
-revoke all on function public.start_quiz_session(uuid) from public, anon, authenticated;
-revoke all on function public.advance_quiz_session(uuid) from public, anon, authenticated;
+revoke all on function public.start_quiz_session(uuid,uuid) from public, anon, authenticated;
+revoke all on function public.advance_quiz_session(uuid,uuid) from public, anon, authenticated;
 revoke all on function public.submit_quiz_answer(text,uuid,integer,text) from public, anon, authenticated;
-revoke all on function public.get_quiz_session(text,uuid) from public, anon, authenticated;
+revoke all on function public.get_quiz_session(text,uuid,uuid) from public, anon, authenticated;
 revoke all on function public.get_my_quiz_sessions() from public, anon, authenticated;
 grant execute on function public.create_quiz_session(text,jsonb,text,timestamptz) to authenticated;
 grant execute on function public.join_quiz_session(text,text) to anon, authenticated;
-grant execute on function public.start_quiz_session(uuid) to authenticated;
-grant execute on function public.advance_quiz_session(uuid) to authenticated;
+grant execute on function public.start_quiz_session(uuid,uuid) to anon, authenticated;
+grant execute on function public.advance_quiz_session(uuid,uuid) to anon, authenticated;
 grant execute on function public.submit_quiz_answer(text,uuid,integer,text) to anon, authenticated;
-grant execute on function public.get_quiz_session(text,uuid) to anon, authenticated;
+grant execute on function public.get_quiz_session(text,uuid,uuid) to anon, authenticated;
 grant execute on function public.get_my_quiz_sessions() to authenticated;
 
-create or replace function public.finish_quiz_session(p_session_id uuid)
+drop function if exists public.finish_quiz_session(uuid);
+create or replace function public.finish_quiz_session(p_session_id uuid, p_host_token uuid default null)
 returns jsonb
 language plpgsql security definer set search_path = public
 as $$
 begin
   update public.quiz_sessions set status='completed',finished_at=coalesce(finished_at,now())
-  where id=p_session_id and host_id=auth.uid() and status <> 'completed';
+  where id=p_session_id and (host_id=auth.uid() or host_token=p_host_token) and status <> 'completed';
   if not found then raise exception 'Не вдалося завершити сесію.'; end if;
   update public.quiz_participants set completed_at=coalesce(completed_at,now())
   where session_id=p_session_id;
   return jsonb_build_object('status','completed');
 end;
 $$;
-revoke all on function public.finish_quiz_session(uuid) from public, anon, authenticated;
-grant execute on function public.finish_quiz_session(uuid) to authenticated;
+revoke all on function public.finish_quiz_session(uuid,uuid) from public, anon, authenticated;
+grant execute on function public.finish_quiz_session(uuid,uuid) to anon, authenticated;
