@@ -121,7 +121,7 @@ export const authApi = {
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
       // після входу через GitHub/Google повертаємо користувача на головну сторінку застосунку
-      options: { redirectTo: new URL('app.html', window.location.href).href }
+      options: { redirectTo: 'https://ekonopikhin23-star.github.io/projekct_for_MAN/app.html' }
     });
     if (error) throw error;
     return data;
