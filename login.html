@@ -76,7 +76,6 @@ html[data-skin="xp"] a{color:#003399}
   <div class="or">або</div>
   <div class="oauth">
     <button class="btn ghost" id="github" type="button">GitHub</button>
-    <button class="btn ghost" id="google" type="button">Google</button>
   </div>
 
   <p class="msg" id="msg" role="status" aria-live="polite"></p>
@@ -150,7 +149,7 @@ $('form').addEventListener('submit', async e => {
   }
 });
 
-for (const provider of ['github', 'google']) {
+for (const provider of ['github']) {
   $(provider).onclick = async () => {
     if (!authApi) return say('Вхід зараз недоступний. Можна грати без входу.', 'err');
     try { await authApi.signInWithOAuth(provider); }
