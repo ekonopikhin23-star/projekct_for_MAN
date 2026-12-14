@@ -29,6 +29,20 @@ input:focus{outline:3px solid var(--acc);outline-offset:1px;border-color:var(--a
 .links{display:flex;justify-content:space-between;gap:12px;margin-top:16px;font-size:14px}
 .links a{color:var(--mute)}
 [hidden]{display:none!important}
+/* Opaque, stable authentication window on phones and desktop */
+html,body{min-height:100%;background-color:var(--bg)}
+main.card{display:block;width:min(100%,420px);min-width:0;background:#fff!important;background-image:none!important;color:#12263a!important;opacity:1!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;isolation:isolate}
+main.card::before,main.card::after{content:none!important}
+main.card input{background:#fff!important;color:#12263a!important}
+main.card .tab{background-color:#fff;color:#12263a}
+main.card .tab[aria-selected="true"]{background:var(--acc);color:var(--acc-ink)}
+@media(max-width:600px){
+ body{align-items:flex-start;justify-content:center;min-height:100svh;padding:12px}
+ main.card{width:100%;max-width:440px;margin:0;padding:20px 16px;border-radius:14px;box-shadow:3px 3px 0 var(--ink)}
+ .tabs{gap:8px}
+ .tab{min-width:0;padding:10px 6px}
+ .links{flex-wrap:wrap}
+}
 
 
 
