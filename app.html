@@ -551,7 +551,7 @@ function importData(t){
 
     if(!m||!m.n||typeof m.x!="number"||typeof m.y!="number")return;
 
-    const t={n:clean(m.n).slice(0,40),c:clean(m.c),x:Math.max(-180,Math.min(180,m.x)),y:Math.max(-90,Math.min(90,m.y)),r:Math.max(0,Math.min(1500,+m.r||0))};
+    const t={n:clean(m.n).slice(0,40),c:clean(m.c),topic:clean(m.topic||"Мої питання").slice(0,40),x:Math.max(-180,Math.min(180,m.x)),y:Math.max(-90,Math.min(90,m.y)),r:Math.max(0,Math.min(1500,+m.r||0))};
 
     const i=CM.findIndex(c=>c.n==t.n);if(i>=0)CM[i]=t;else CM.push(t);nm++});
 
@@ -1159,13 +1159,14 @@ function geoMenu(msg){
 
   MODES.map(m=>`<button class="theme" data-m="${m[0]}"><span class="ti">${m[1]}</span><b>${m[2]}</b><span>${m[3]}${m[0]=="m"?` · питань: ${CM.length}`:""} · рекорд: ${store.get("best:geo:"+m[0])}</span></button>`).join("")+`</div>
 
-  <h2 style="margin-top:26px">Мої питання на карті</h2><p class="sub">Напишіть питання й позначте на карті територію, де відповідь вважається правильною.</p>
+  <h2 style="margin-top:26px">Мої питання на карті</h2><p class="sub">Питання зберігаються окремими наборами за темами. Оберіть тему, щоб пройти лише її питання.</p>
 
-  <div class="mylist">${CM.map((m,i)=>`<div class="mi"><span>📍 <b>${esc(m.n)}</b> · територія ${m.r} км</span><button class="back" data-me="${i}">Редагувати</button></div>`).join("")}</div>
+  <div class="themes">${[...new Set(CM.map(m=>m.topic||"Мої питання"))].map(topic=>`<button class="theme" data-map-topic="${esc(topic)}"><span class="ti">📍</span><b>${esc(topic)}</b><span>${CM.filter(m=>(m.topic||"Мої питання")===topic).length} запитань</span></button>`).join("")}</div><div class="mylist">${CM.map((m,i)=>`<div class="mi"><span>📍 <b>${esc(m.n)}</b> · ${esc(m.topic||"Мої питання")} · територія ${m.r} км</span><button class="back" data-me="${i}">Редагувати</button></div>`).join("")}</div>
 
   <div class="row"><button class="btn" id="mn">＋ Нове питання на карті</button><button class="btn ghost" type="button" data-open-ai="map">✨ Створити за допомогою ШІ</button></div>`+fileBar();
 
-  G.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>startGeo(b.dataset.m));
+  G.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>b.dataset.m==="m"?chooseMapTopic():startGeo(b.dataset.m));
+  G.querySelectorAll("[data-map-topic]").forEach(b=>b.onclick=()=>startGeo("m",b.dataset.mapTopic));
 
   G.querySelectorAll("[data-me]").forEach(b=>b.onclick=()=>mapEd(+b.dataset.me));
 
@@ -1177,11 +1178,18 @@ function geoMenu(msg){
 
 
 
-function startGeo(mode){
+function chooseMapTopic(){
+  const topics=[...new Set(CM.map(m=>m.topic||"Мої питання"))];
+  if(!topics.length)return geoMenu("Спочатку створіть хоча б одне питання на карті.");
+  G.innerHTML=`<div class="sh"><h2>Оберіть тему карти</h2><button class="back" id="topic-back">← Назад</button></div><p class="sub">У грі будуть лише запитання з вибраної теми.</p><div class="themes">${topics.map(topic=>`<button class="theme" data-play-topic="${esc(topic)}"><span class="ti">📍</span><b>${esc(topic)}</b><span>${CM.filter(m=>(m.topic||"Мої питання")===topic).length} запитань</span></button>`).join("")}</div>`;
+  gg("#topic-back").onclick=()=>geoMenu();G.querySelectorAll("[data-play-topic]").forEach(b=>b.onclick=()=>startGeo("m",b.dataset.playTopic));
+}
+
+function startGeo(mode,topic){
 
   if(mode=="m"&&!CM.length)return geoMenu("Спочатку створіть хоча б одне питання на карті.");
 
-  const pool=mode=="m"?CM.map(m=>({k:"m",n:m.n,c:m.c,x:m.x,y:m.y,r:m.r})):POOL.filter(p=>mode=="ua"?(p.ua||p.only):(!p.only&&(mode=="mix"||p.k==mode)));
+  const pool=mode=="m"?CM.filter(m=>(m.topic||"Мої питання")===(topic||"Мої питання")).map(m=>({k:"m",n:m.n,c:m.c,x:m.x,y:m.y,r:m.r})):POOL.filter(p=>mode=="ua"?(p.ua||p.only):(!p.only&&(mode=="mix"||p.k==mode)));
 
   const rounds=sh(pool).slice(0,5),UAM=mode=="ua";let r=0,total=0,guess=null,done=false;
 
@@ -1257,7 +1265,7 @@ function startGeo(mode){
 
 function mapEd(i){
 
-  const s=i!=null?CM[i]:null,ed={n:s?s.n:"",c:s?s.c:"",x:s?s.x:null,y:s?s.y:null,r:s?s.r:100,msg:"",sure:false};
+  const s=i!=null?CM[i]:null,ed={n:s?s.n:"",c:s?s.c:"",topic:s?(s.topic||"Мої питання"):"",x:s?s.x:null,y:s?s.y:null,r:s?s.r:100,msg:"",sure:false};
 
   draw();
 
@@ -1268,6 +1276,8 @@ function mapEd(i){
     <div class="f"><label for="mq">Питання або підказка</label><input type="text" id="mq" maxlength="200" value="${esc(ed.c)}" placeholder="Наприклад, де знаходиться наша школа?"></div>
 
     <div class="f"><label for="mnm">Назва місця (з'явиться після відповіді)</label><input type="text" id="mnm" maxlength="40" value="${esc(ed.n)}" placeholder="Наприклад, Ужгород"></div>
+
+    <div class="f"><label for="mtopic">Тема запитання</label><input type="text" id="mtopic" maxlength="40" value="${esc(ed.topic)}" placeholder="Наприклад, Географія України"></div>
 
     <div class="f"><span>Торкніться карти, щоб позначити правильне місце</span>${mapBox()}</div>
 
@@ -1281,7 +1291,7 @@ function mapEd(i){
 
     if(ed.x!=null){M.pin(ed.x,ed.y);M.terr(ed.x,ed.y,ed.r);M.setView(ed.x+180,90-ed.y,Math.max(20,Math.min(360,ed.r/50)))}else M.world();
 
-    gg("#mq").oninput=e=>ed.c=e.target.value;gg("#mnm").oninput=e=>ed.n=e.target.value;
+    gg("#mq").oninput=e=>ed.c=e.target.value;gg("#mnm").oninput=e=>ed.n=e.target.value;gg("#mtopic").oninput=e=>ed.topic=e.target.value;
 
     gg("#rr").oninput=e=>{ed.r=+e.target.value;gg("#rv").textContent=ed.r;if(ed.x!=null)M.terr(ed.x,ed.y,ed.r)};
 
@@ -1293,7 +1303,7 @@ function mapEd(i){
 
       if(ed.x==null){ed.msg="Позначте правильне місце на карті.";return draw()}
 
-      const o={n:ed.n.trim()||"Місце",c:ed.c.trim(),x:+ed.x.toFixed(3),y:+ed.y.toFixed(3),r:ed.r};
+      const o={n:ed.n.trim()||"Місце",c:ed.c.trim(),topic:ed.topic.trim()||"Мої питання",x:+ed.x.toFixed(3),y:+ed.y.toFixed(3),r:ed.r};
 
       if(i!=null)CM[i]=o;else CM.push(o);
 
@@ -1439,7 +1449,7 @@ async function generateWithAI(){
       points.forEach(p=>{
         const x=Number(p.x),y=Number(p.y),rad=Math.max(0,Math.min(1500,Number(p.r)||50));
         if(!p.n||!p.c||!Number.isFinite(x)||!Number.isFinite(y)||Math.abs(x)>180||Math.abs(y)>90)return;
-        CM.push({n:clean(p.n).slice(0,40),c:clean(p.c),x,y,r:rad});added++;
+        CM.push({n:clean(p.n).slice(0,40),c:clean(p.c),topic:clean(p.topic||topic).slice(0,40)||"Мої питання",x,y,r:rad});added++;
       });
       if(added<3)throw new Error("Не вдалося отримати достатньо точок із координатами.");
       saveM();tab("g");geoMenu();msg.textContent="Карту створено! Список карт автоматично оновлено.";
