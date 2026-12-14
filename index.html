@@ -59,10 +59,21 @@ html[data-skin="xp"] a{color:#003399}
 // Якщо Supabase недоступний, сторінка просто лишається з кнопками вище.
 try {
   const { supabase } = await import('./supabase-client.js');
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session && ['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event)) location.replace('app.html');
+  });
   const { data: { session } } = await supabase.auth.getSession();
-  if (session) {
-    location.replace('app.html');
-  }
+  if (session) location.replace('app.html');
+  document.getElementById('google-login').addEventListener('click', async () => {
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:'https://ekonopikhin23-star.github.io/projekct_for_MAN/app.html'}});
+      if (error) throw error;
+    } catch (error) {
+      const note=document.getElementById('note');
+      note.textContent='Не вдалося увійти через Google: '+(error.message||'невідома помилка');
+      note.hidden=false;
+    }
+  });
 } catch (e) {
   console.warn('Перевірка входу недоступна:', e);
   const note = document.getElementById('note');
