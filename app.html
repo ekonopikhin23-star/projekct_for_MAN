@@ -46,7 +46,7 @@ h2{font-size:20px;margin:0 0 4px}
 
 .sub{color:var(--mute);margin:0 0 16px}
 
-.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));gap:12px;align-items:stretch}
 
 .theme{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:14px;text-align:left;cursor:pointer;color:var(--ink);font:inherit;box-shadow:4px 4px 0 var(--ink);transition:transform .12s,box-shadow .12s}
 
@@ -127,7 +127,8 @@ h2{font-size:20px;margin:0 0 4px}
 .theme.add{border-style:dashed;box-shadow:none;background:transparent;color:var(--ink);min-height:110px}
 
 
-.cw .theme{height:100%}
+.cw{position:relative;display:grid;min-width:0;width:100%}
+.cw .theme{height:100%;width:100%;min-width:0}
 
 .ed{position:absolute;right:8px;top:8px;width:32px;height:32px;border-radius:9px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
 
