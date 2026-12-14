@@ -62,7 +62,11 @@ function showAuthModal(mode) {
   document.getElementById('auth-submit').onclick = handleAuthSubmit;
   document.getElementById('auth-cancel').onclick = closeModal;
   document.getElementById('auth-github').onclick = () => authApi.signInWithOAuth('github');
-  document.getElementById('auth-google').onclick = async () => {\n    const errEl = document.getElementById('auth-err');\n    try { await authApi.signInWithOAuth('google'); }\n    catch (e) { errEl.textContent = e.message || 'Не вдалося почати вхід через Google.'; errEl.hidden = false; }\n  };
+  document.getElementById('auth-google').onclick = async () => {
+    const errEl = document.getElementById('auth-err');
+    try { await authApi.signInWithOAuth('google'); }
+    catch (e) { errEl.textContent = e.message || 'Не вдалося почати вхід через Google.'; errEl.hidden = false; }
+  };
 }
 
 async function handleAuthSubmit() {
