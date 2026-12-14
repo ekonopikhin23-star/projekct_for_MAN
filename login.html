@@ -184,26 +184,25 @@ for (const provider of ['github']) {
 
 
 <style>
-/* Keep the auth card centered on both axes on every screen size. */
-html{min-height:100%;height:100%}
-body{
-  min-height:100vh!important;
-  min-height:100svh!important;
-  height:auto!important;
-  box-sizing:border-box!important;
-  display:grid!important;
-  place-items:center!important;
-  align-content:center!important;
-  padding:16px!important;
-}
-main.card{
-  align-self:center!important;
-  justify-self:center!important;
+/* Pin the authentication panel to the exact viewport center. */
+html,body{width:100%!important;min-width:0!important;min-height:100%!important;margin:0!important}
+body{display:block!important;position:relative!important;padding:0!important;overflow-x:hidden!important}
+body>main.card{
+  position:fixed!important;
+  left:50%!important;
+  top:50%!important;
+  right:auto!important;
+  bottom:auto!important;
+  transform:translate(-50%,-50%)!important;
+  width:min(420px,calc(100vw - 32px))!important;
+  max-width:calc(100vw - 32px)!important;
+  max-height:calc(100dvh - 32px)!important;
+  overflow-y:auto!important;
   margin:0!important;
+  z-index:1000!important;
 }
 @media(max-width:600px){
-  body{padding:16px 12px!important}
-  main.card{margin:auto!important}
+  body>main.card{width:calc(100vw - 24px)!important;max-width:440px!important;max-height:calc(100dvh - 24px)!important}
 }
 </style>
 
