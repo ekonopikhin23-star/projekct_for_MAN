@@ -68,17 +68,40 @@ async function loadMySessions() {
   });
 }
 
-function renderDraft() {
+let quizCatalog = [];
+function loadQuizCatalog() {
+  try { quizCatalog = JSON.parse(localStorage.getItem('sessionQuizCatalog') || '[]'); }
+  catch (_) { quizCatalog = []; }
+  const select = $('#quiz-select');
+  const query = ($('#quiz-search').value || '').trim().toLocaleLowerCase('uk');
+  const filtered = quizCatalog.filter(q => q.name.toLocaleLowerCase('uk').includes(query));
+  const previous = select.value;
+  select.innerHTML = '<option value="">— Обери квіз —</option>' + filtered.map(q =>
+    '<option value="' + esc(q.id) + '">' + esc(q.name) + ' (' + q.qs.length + ' зап.)</option>'
+  ).join('');
+  if (filtered.some(q => q.id === previous)) select.value = previous;
+  else if (!draft && filtered.length) select.value = filtered[0].id;
+  select.disabled = filtered.length === 0;
+  if (!filtered.length) select.innerHTML = '<option value="">Квізів не знайдено</option>';
+  updateSelectedQuiz();
+}
+function updateSelectedQuiz() {
+  const selected = quizCatalog.find(q => q.id === $('#quiz-select').value);
+  draft = selected && Array.isArray(selected.qs) ? selected : null;
   const el = $('#draft-info');
   if (!draft) {
-    el.innerHTML = '<p class="muted">Спочатку відкрий вкладку «Квіз» і натисни «Запустити сесію» на потрібній темі.</p>';
+    el.textContent = 'Не знайдено квізів. Спочатку створи або відкрий квіз на головній сторінці.';
     $('#create-session').disabled = true;
     return;
   }
-  el.innerHTML = `<b>${esc(draft.name || 'Мій квіз')}</b><p class="muted">${draft.qs.length} запитань · правильні відповіді збережуться на сервері</p>`;
+  el.textContent = draft.qs.length + ' запитань доступно для кімнати.';
   $('#session-title').value = draft.name || 'Мій квіз';
-  $('#create-session').disabled = false;
+  $('#create-session').disabled = draft.qs.length < 3;
+  if (draft.qs.length < 3) el.textContent += ' Для створення кімнати потрібно щонайменше 3 запитання.';
 }
+$('#quiz-search').addEventListener('input', loadQuizCatalog);
+$('#quiz-select').addEventListener('change', updateSelectedQuiz);
+function renderDraft() { loadQuizCatalog(); }
 
 function showSessionPanel(which) {
   const create = which === 'create';
@@ -98,7 +121,7 @@ $('#mode').addEventListener('change', () => {
 
 $('#create-session').onclick = async () => {
   try {
-    if (!draft) throw new Error('Спочатку оберіть квіз на головній сторінці.');
+    if (!draft || !Array.isArray(draft.qs) || draft.qs.length < 3) throw new Error('Оберіть квіз щонайменше з трьома запитаннями.');
     const mode = $('#mode').value;
     let dueAt = null;
     if (mode === 'homework') {
