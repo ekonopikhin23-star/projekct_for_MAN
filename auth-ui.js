@@ -53,9 +53,9 @@ function showAuthModal(mode) {
     <div class="f"><label>Email <input type="email" id="auth-email" required autocomplete="email"></label>
     <label>Пароль <input type="password" id="auth-pass" required autocomplete="${isLogin?'current-password':'new-password'}"></label>
     ${!isLogin?'<label>Нікнейм <input type="text" id="auth-name" required minlength="2" maxlength="30" autocomplete="username"></label>':''}</div>
-    <div class="row"><button class="btn" id="auth-submit">${isLogin?'Увійти':'Зареєструватися'}</button>
+    <div class="row" style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px"><button class="btn" id="auth-submit">${isLogin?'Увійти':'Зареєструватися'}</button>
     <button class="btn ghost" id="auth-cancel">Скасувати</button></div>
-    <div class="row" style="margin-top:12px"><button class="btn ghost sm" id="auth-github">GitHub</button>
+    <div class="row" style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px"><button class="btn ghost sm" id="auth-github">GitHub</button>
     <button class="btn ghost sm" id="auth-google">Google</button></div>
     <p class="err" id="auth-err" hidden></p></div>`;
   showModal(html);
@@ -79,7 +79,7 @@ function showProfileModal() {
     ${currentProfile?.avatar_url?`<img src="${currentProfile.avatar_url}" style="width:80px;height:80px;border-radius:50%;border:2px solid var(--ink);margin-bottom:12px">`:''}
     <div class="f"><label>Нікнейм <input type="text" id="pf-name" value="${escapeHtml(currentProfile?.username||'')}" maxlength="30"></label>
     <label>GitHub нік <input type="text" id="pf-github" value="${escapeHtml(currentProfile?.github_login||'')}" maxlength="39" placeholder="без @"></label></div>
-    <div class="row"><button class="btn" id="pf-save">Зберегти</button><button class="btn ghost" id="pf-close">Закрити</button></div>
+    <div class="row" style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px"><button class="btn" id="pf-save">Зберегти</button><button class="btn ghost" id="pf-close">Закрити</button></div>
     <p class="fm" id="pf-msg"></p></div>`;
   showModal(html);
   document.getElementById('pf-save').onclick = async () => {
