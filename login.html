@@ -129,7 +129,10 @@ setMode(location.hash === '#signup' ? 'signup' : 'login');
 
 try {
   ({ authApi, supabase } = await import('./supabase-client.js'));
-  // Уже ввійшов — переходимо на головну; також спрацьовує після повернення з GitHub/Google.
+  // Відстежуємо відновлення сесії після повернення від Google OAuth.
+  supabase.auth.onAuthStateChange((event, session) => {
+    if (session && ['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event)) goHome();
+  });
   const { data: { session } } = await supabase.auth.getSession();
   if (session) goHome();
 } catch (e) {
