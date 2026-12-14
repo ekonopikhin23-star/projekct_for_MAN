@@ -1277,7 +1277,7 @@ function mapEd(i){
 
     <div class="f"><label for="mnm">Назва місця (з'явиться після відповіді)</label><input type="text" id="mnm" maxlength="40" value="${esc(ed.n)}" placeholder="Наприклад, Ужгород"></div>
 
-    <div class="f"><label for="mtopic">Тема запитання</label><input type="text" id="mtopic" maxlength="40" value="${esc(ed.topic)}" placeholder="Наприклад, Географія України"></div>
+    <div class="f"><label for="mtopic">Тема запитання</label><select id="mtopic">${[...new Set(CM.map(m=>m.topic||"Мої питання"))].map(topic=>`<option value="${esc(topic)}" ${topic===ed.topic?"selected":""}>${esc(topic)}</option>`).join("")}<option value="__new__" ${!ed.topic||!CM.some(m=>(m.topic||"Мої питання")===ed.topic)?"selected":""}>＋ Створити нову тему</option></select><input type="text" id="newtopic" maxlength="40" value="${esc(ed.topic&&!CM.some(m=>(m.topic||"Мої питання")===ed.topic)?ed.topic:"")}" placeholder="Назва нової теми" style="display:none;margin-top:8px"></div>
 
     <div class="f"><span>Торкніться карти, щоб позначити правильне місце</span>${mapBox()}</div>
 
@@ -1291,7 +1291,10 @@ function mapEd(i){
 
     if(ed.x!=null){M.pin(ed.x,ed.y);M.terr(ed.x,ed.y,ed.r);M.setView(ed.x+180,90-ed.y,Math.max(20,Math.min(360,ed.r/50)))}else M.world();
 
-    gg("#mq").oninput=e=>ed.c=e.target.value;gg("#mnm").oninput=e=>ed.n=e.target.value;gg("#mtopic").oninput=e=>ed.topic=e.target.value;
+    const topicSelect=gg("#mtopic"),newTopic=gg("#newtopic");
+    const syncTopic=()=>{const isNew=topicSelect.value==="__new__";newTopic.style.display=isNew?"block":"none";ed.topic=isNew?newTopic.value:topicSelect.value;};
+    topicSelect.onchange=syncTopic;newTopic.oninput=()=>ed.topic=newTopic.value;syncTopic();
+    gg("#mq").oninput=e=>ed.c=e.target.value;gg("#mnm").oninput=e=>ed.n=e.target.value;
 
     gg("#rr").oninput=e=>{ed.r=+e.target.value;gg("#rv").textContent=ed.r;if(ed.x!=null)M.terr(ed.x,ed.y,ed.r)};
 
