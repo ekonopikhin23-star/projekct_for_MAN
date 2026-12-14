@@ -182,5 +182,30 @@ for (const provider of ['github']) {
 (()=>{const root=document.documentElement,key='siteSet';let set={skin:'modern',bg:'auto'};try{set={...set,...JSON.parse(localStorage.getItem(key)||'{}')}}catch(e){}const apply=()=>{root.dataset.skin=set.skin;const el=document.getElementById('site-skin');if(el)el.value=set.skin};apply();const el=document.getElementById('site-skin');if(el)el.addEventListener('change',()=>{set.skin=el.value;try{localStorage.setItem(key,JSON.stringify(set))}catch(e){}apply()})})();
 </script>
 
+
+<style>
+/* Keep the auth card centered on both axes on every screen size. */
+html{min-height:100%;height:100%}
+body{
+  min-height:100vh!important;
+  min-height:100svh!important;
+  height:auto!important;
+  box-sizing:border-box!important;
+  display:grid!important;
+  place-items:center!important;
+  align-content:center!important;
+  padding:16px!important;
+}
+main.card{
+  align-self:center!important;
+  justify-self:center!important;
+  margin:0!important;
+}
+@media(max-width:600px){
+  body{padding:16px 12px!important}
+  main.card{margin:auto!important}
+}
+</style>
+
 </body>
 </html>
