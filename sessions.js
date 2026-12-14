@@ -54,13 +54,13 @@ async function loadMySessions() {
   const participantItems=items.filter(s=>s.role==='participant');
   const render=(s,role)=>`
     <button class="history-item" data-code="${esc(s.code)}" data-role="${role}">
-      <span><b>${esc(s.title||'Сесія '+s.code)}</b><small>${role==='host'?'Ведучий':'Учасник'} · ${esc(modeName(s.mode))} · ${esc(s.status==='completed'?'Завершено':s.status==='active'?'Активна':'Очікує запуску')}</small></span>
+      <span><b>${esc(s.title||'Кімната '+s.code)}</b><small>${role==='host'?'Ведучий':'Учасник'} · ${esc(modeName(s.mode))} · ${esc(s.status==='completed'?'Завершено':s.status==='active'?'Активна':'Очікує запуску')}</small></span>
       <strong>${esc(s.code)}</strong>
     </button>`;
   $('#my-sessions').innerHTML=(items.length
     ? (hostItems.length?'<p class="eyebrow">Мої кімнати</p>'+hostItems.map(s=>render(s,'host')).join(''):'')
       +(participantItems.length?'<p class="eyebrow">Тести, до яких я приєднався</p>'+participantItems.map(s=>render(s,'participant')).join(''):'')
-    : '<p class="muted">Після створення або приєднання сесії вона з’явиться тут і залишиться після повторного відкриття сторінки.</p>');
+    : '<p class="muted">Після створення або приєднання кімнати вона з’явиться тут і залишиться після повторного відкриття сторінки.</p>');
   $('#my-sessions').querySelectorAll('[data-code]').forEach(b => b.onclick = () => {
     const item=items.find(s=>s.code===b.dataset.code && s.role===b.dataset.role);
     if(b.dataset.role==='participant') openParticipant(item.code,item.token);
@@ -140,22 +140,22 @@ $('#create-session').onclick = async () => {
     draft = null;
     localStorage.setItem('quizHost:' + data.code, data.host_token);
     saveSessionRecord({role:'host',code:data.code,host_token:data.host_token,title:$('#session-title').value.trim(),mode,status:'lobby',created_at:new Date().toISOString()});
-    note('Сесію створено. Код для учасників: ' + data.code + '. Збережи ключ ведучого для повернення до кімнати.');
+    note('Кімнату створено. Код для учасників: ' + data.code + '. Збережи ключ ведучого для повернення до кімнати.');
     await openHost(data.code);
     await loadMySessions();
-  } catch (e) { note(e.message || 'Не вдалося створити сесію.', true); }
+  } catch (e) { note(e.message || 'Не вдалося створити кімнату.', true); }
 };
 
 $('#join-session').onclick = async () => {
   try {
     const code = $('#join-code').value.trim().toUpperCase();
     const nickname = $('#nickname').value.trim();
-    if (!code || !nickname) throw new Error('Введіть код сесії та своє ім’я.');
+    if (!code || !nickname) throw new Error('Введіть код кімнати та своє ім’я.');
     const { data, error } = await supabase.rpc('join_quiz_session', { p_code: code, p_nickname: nickname });
     if (error) throw error;
     localStorage.setItem('quizParticipant:' + data.code, data.token);
     saveSessionRecord({role:'participant',code:data.code,token:data.token,title:data.title,mode:data.mode,status:data.status,nickname});
-    note('Ви приєдналися до сесії ' + data.title + '.');
+    note('Ви приєдналися до кімнати ' + data.title + '.');
     await openParticipant(data.code, data.token);
   } catch (e) { note(e.message || 'Не вдалося приєднатися.', true); }
 };
@@ -184,7 +184,7 @@ async function openHost(code) {
       const idx=saved.findIndex(x=>x.code===code&&x.role==='host');
       if(idx>=0){saved[idx].title=data.title;saved[idx].mode=data.mode;saved[idx].status=data.status;localStorage.setItem('quizSavedSessions',JSON.stringify(saved));}
       renderHost(data, code);
-    } catch(e) { note(e.message || 'Не вдалося оновити сесію.', true); }
+    } catch(e) { note(e.message || 'Не вдалося оновити кімнату.', true); }
   });
 }
 
@@ -204,12 +204,12 @@ function renderHost(data, code) {
     </div>
     <h3>Учасники та результати</h3>
     ${data.participants.length?'<div class="results">'+data.participants.map((p,i)=>`<div class="result-row"><b>${i+1}. ${esc(p.nickname)}</b><span>${p.score} балів · ${p.answered||0}/${data.total} відповідей ${p.completed?'· завершив': ''}</span></div>`).join('')+'</div>':'<p class="muted">Ще ніхто не приєднався.</p>'}
-    ${data.status==='completed'?'<p class="success">Сесію завершено. Результати збережені.</p><div class="row"><button class="secondary" id="view-report">Переглянути відповіді учнів</button><button class="secondary" id="delete-session">Видалити тест</button></div><div id="session-report"></div>':''}
+    ${data.status==='completed'?'<p class="success">Кімнату завершено. Результати збережені.</p><div class="row"><button class="secondary" id="view-report">Переглянути відповіді учнів</button><button class="secondary" id="delete-session">Видалити тест</button></div><div id="session-report"></div>':''}
   `;
   $('#host-start')?.addEventListener('click', async()=>hostAction('start_quiz_session',data.id));
   $('#host-next')?.addEventListener('click', async()=>hostAction('advance_quiz_session',data.id));
   $('#host-finish')?.addEventListener('click', async()=>hostAction('finish_quiz_session',data.id));
-  $('#copy-code')?.addEventListener('click',()=>navigator.clipboard?.writeText(code).then(()=>note('Код скопійовано.')).catch(()=>note('Код сесії: '+code)));
+  $('#copy-code')?.addEventListener('click',()=>navigator.clipboard?.writeText(code).then(()=>note('Код скопійовано.')).catch(()=>note('Код кімнати: '+code)));
   $('#view-report')?.addEventListener('click',()=>loadSessionReport(code));
   $('#delete-session')?.addEventListener('click',()=>deleteSession(data.id,code));
 }
