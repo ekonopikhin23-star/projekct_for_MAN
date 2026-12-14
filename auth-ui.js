@@ -91,7 +91,18 @@ function showProfileModal() {
   document.getElementById('pf-close').onclick = closeModal;
 }
 
-function showModal(html) { closeModal(); const o=document.createElement('div'); o.id='auth-modal-overlay'; o.style.cssText='position:fixed;inset:0;background:#0008;display:flex;align-items:center;justify-content:center;z-index:1000;padding:16px'; o.innerHTML=`<div class="win" style="max-width:100%;width:100%"><div class="wbody">${html}</div></div>`; o.onclick=e=>{if(e.target===o)closeModal()}; document.body.appendChild(o); document.addEventListener('keydown',onEsc); }
+function showModal(html) {
+  closeModal();
+  const o = document.createElement('div');
+  o.id = 'auth-modal-overlay';
+  o.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;box-sizing:border-box;background:#0008;display:flex;align-items:center;justify-content:center;z-index:10000;padding:16px;overflow:auto';
+  o.innerHTML = `<div class="win" style="position:relative;inset:auto;float:none;flex:0 1 460px;width:min(460px,calc(100vw - 32px));max-width:460px;min-width:0;margin:auto;transform:none"><div class="wbody" style="width:100%;max-width:100%;box-sizing:border-box;margin:0 auto">${html}</div></div>`;
+  const stage = o.querySelector('.stage');
+  if (stage) stage.style.cssText += ';width:100%;max-width:420px;box-sizing:border-box;margin:0 auto';
+  o.onclick = e => { if (e.target === o) closeModal(); };
+  document.body.appendChild(o);
+  document.addEventListener('keydown', onEsc);
+}
 function closeModal() { document.getElementById('auth-modal-overlay')?.remove(); document.removeEventListener('keydown',onEsc); }
 function onEsc(e){if(e.key==='Escape')closeModal();}
 
