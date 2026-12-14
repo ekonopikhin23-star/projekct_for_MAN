@@ -60,7 +60,7 @@ html[data-skin="xp"] a{color:#003399}
 try {
   const { supabase } = await import('./supabase-client.js');
   supabase.auth.onAuthStateChange((event, session) => {
-    if (session && ['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event)) location.replace('app.html');
+    if (session && ['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event)) location.replace('sessions.html#join');
   });
   const { data: { session } } = await supabase.auth.getSession();
   if (session) location.replace('app.html');
