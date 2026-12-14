@@ -37,10 +37,10 @@ html[data-skin="xp"] a{color:#003399}
 <header><div><h1>🏠 Кімнати</h1><p class="muted">Створюй кімнати для квізів або приєднуйся за кодом</p></div><div class="appearance-tools"><label for="site-skin">🎨 Стиль сайту</label><select id="site-skin"><option value="modern">Сучасний</option><option value="xp">Windows XP</option></select></div><button class="secondary" id="back-app" style="display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 16px;background:var(--card);color:var(--ink);border:2px solid var(--ink);font-weight:800;text-decoration:none;opacity:1;visibility:visible">← До квізів</button></header>
 <p id="notice" class="notice" role="status"></p>
 <nav class="session-switch" aria-label="Дії з кімнатою">
-<button type="button" class="session-tab active" id="show-create" aria-selected="true">＋ Створити кімнату</button>
-<button type="button" class="session-tab" id="show-join" aria-selected="false">↗ Приєднатися до кімнати</button>
+<button type="button" class="session-tab" id="show-create" aria-selected="false">＋ Створити кімнату</button>
+<button type="button" class="session-tab active" id="show-join" aria-selected="true">↗ Приєднатися до кімнати</button>
 </nav>
-<section class="card session-panel" id="create-panel">
+<section class="card session-panel" id="create-panel" hidden>
 <h2>Створити кімнату</h2>
 <p class="muted">Знайди потрібний квіз у списку та вибери його для нової кімнати.</p>
 <label>Пошук квізу<input id="quiz-search" type="search" placeholder="Введи назву квізу..." autocomplete="off"></label>
@@ -51,7 +51,7 @@ html[data-skin="xp"] a{color:#003399}
 <div id="deadline-wrap" hidden><label>Виконати до<input type="datetime-local" id="deadline"></label></div>
 <label class="checkline"><input id="shuffle-questions" type="checkbox" checked style="width:auto"> Перемішати запитання для цієї сесії</label><button class="primary" id="create-session">Створити кімнату</button>
 </section>
-<section class="card session-panel" id="join-panel" hidden>
+<section class="card session-panel" id="join-panel">
 <h2>Приєднатися до кімнати</h2>
 <p class="muted">Введи код, який надав учитель, та своє ім’я.</p>
 <label>Код кімнати<input id="join-code" maxlength="6" placeholder="Наприклад, A1B2C3" autocomplete="off"></label>
