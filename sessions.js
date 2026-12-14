@@ -80,6 +80,18 @@ function renderDraft() {
   $('#create-session').disabled = false;
 }
 
+function showSessionPanel(which) {
+  const create = which === 'create';
+  $('#create-panel').hidden = !create;
+  $('#join-panel').hidden = create;
+  $('#show-create').classList.toggle('active', create);
+  $('#show-join').classList.toggle('active', !create);
+  $('#show-create').setAttribute('aria-selected', String(create));
+  $('#show-join').setAttribute('aria-selected', String(!create));
+}
+$('#show-create').addEventListener('click', () => showSessionPanel('create'));
+$('#show-join').addEventListener('click', () => showSessionPanel('join'));
+
 $('#mode').addEventListener('change', () => {
   $('#deadline-wrap').hidden = $('#mode').value !== 'homework';
 });
