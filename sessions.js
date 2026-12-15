@@ -5,6 +5,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 const params = new URLSearchParams(location.search);
 const codeFromUrl = (params.get('code') || '').toUpperCase();
 let draft = null, current = null, poller = null, lastQuestionKey = '', lastFeedback = null;
+let reportOpen = false, reportHtml = '';
 
 try { draft = JSON.parse(localStorage.getItem('sessionQuizDraft') || 'null'); } catch (_) {}
 if (draft && (!Array.isArray(draft.qs) || draft.qs.length < 3)) draft = null;
@@ -24,8 +25,14 @@ function formatDate(value) {
 function stopPolling() { if (poller) clearInterval(poller); poller = null; }
 function startPolling(fn) {
   stopPolling();
-  fn();
-  poller = setInterval(fn, 2500);
+  let busy = false;
+  const tick = async () => {
+    if (busy) return;
+    busy = true;
+    try { await fn(); } finally { busy = false; }
+  };
+  tick();
+  poller = setInterval(tick, 2500);
 }
 
 function readSavedSessions() {
@@ -204,7 +211,9 @@ function renderHost(data, code) {
     </div>
     <h3>Учасники та результати</h3>
     ${data.participants.length?'<div class="results">'+data.participants.map((p,i)=>`<div class="result-row"><b>${i+1}. ${esc(p.nickname)}</b><span>${p.score} балів · ${p.answered||0}/${data.total} відповідей ${p.completed?'· завершив': ''}</span></div>`).join('')+'</div>':'<p class="muted">Ще ніхто не приєднався.</p>'}
-    ${data.status==='completed'?'<p class="success">Кімнату завершено. Результати збережені.</p><div class="row"><button class="secondary" id="view-report">Переглянути відповіді учнів</button><button class="secondary" id="delete-session">Видалити тест</button></div><div id="session-report"></div>':''}
+    ${data.status==='completed'?'<p class="success">Кімнату завершено. Результати збережені.</p>':''}
+    <div class="row"><button class="secondary" id="view-report">${reportOpen?'Оновити відповіді учнів':'Переглянути відповіді учнів'}</button>${data.status==='completed'?'<button class="secondary" id="delete-session">Видалити тест</button>':''}</div>
+    <div id="session-report" ${reportOpen?'':'hidden'}>${reportOpen?(reportHtml||'<p class="muted">Завантаження відповідей…</p>'):''}</div>
   `;
   $('#host-start')?.addEventListener('click', async()=>hostAction('start_quiz_session',data.id));
   $('#host-next')?.addEventListener('click', async()=>hostAction('advance_quiz_session',data.id));
@@ -214,17 +223,21 @@ function renderHost(data, code) {
   $('#delete-session')?.addEventListener('click',()=>deleteSession(data.id,code));
 }
 async function loadSessionReport(code) {
+  reportOpen = true;
+  reportHtml = '<p class="muted">Завантаження відповідей…</p>';
   const target=$('#session-report');
-  target.innerHTML='<p class="muted">Завантаження відповідей…</p>';
+  if(target){target.hidden=false;target.innerHTML=reportHtml;}
   try {
     const {data,error}=await supabase.rpc('get_quiz_session_report',{p_code:code,p_host_token:current?.hostToken||null});
     if(error) throw error;
-    target.innerHTML=(data.participants||[]).map(p=>`
+    reportHtml=(data.participants||[]).map(p=>`
       <section class="question-host">
         <h3>${esc(p.nickname)} — ${p.score} балів</h3>
         ${(p.answers||[]).map((a,i)=>`<div class="result-row"><div><b>${i+1}. ${esc(a.question)}</b><br><span>Відповідь: ${esc(a.answer||'Не відповів')} · Правильна: ${esc(a.correct_answer)}</span></div><strong class="${a.is_correct?'success':''}">${a.is_correct?'✓':'✗'}</strong></div>`).join('')||'<p class="muted">Відповідей поки немає.</p>'}
       </section>`).join('')||'<p class="muted">Учасників поки немає.</p>';
-  } catch(e) { target.innerHTML='<p class="notice bad">'+esc(e.message)+'</p>'; }
+  } catch(e) { reportHtml='<p class="notice bad">'+esc(e.message)+'</p>'; }
+  const liveTarget=$('#session-report');
+  if(liveTarget){liveTarget.hidden=false;liveTarget.innerHTML=reportHtml;}
 }
 async function deleteSession(id,code) {
   if(!confirm('Видалити тест і всі відповіді учасників? Цю дію неможливо скасувати.')) return;
