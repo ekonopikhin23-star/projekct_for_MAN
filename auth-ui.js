@@ -113,9 +113,21 @@ function showModal(html) {
   const o = document.createElement('div');
   o.id = 'auth-modal-overlay';
   o.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;box-sizing:border-box;background:#0008;display:flex;align-items:center;justify-content:center;z-index:10000;padding:16px;overflow:auto';
-  o.innerHTML = `<div class="win" style="position:relative;inset:auto;float:none;flex:0 1 460px;width:min(460px,calc(100vw - 32px));max-width:460px;min-width:0;margin:auto;transform:none"><div class="wbody" style="width:100%;max-width:100%;box-sizing:border-box;margin:0 auto">${html}</div></div>`;
+  const xpSkin = document.documentElement.dataset.skin === 'xp';
+  const winColors = xpSkin
+    ? 'background:#ece9d8;color:#000;border:1px solid #0831d9;border-radius:9px 9px 0 0;box-shadow:4px 6px 16px #0007;'
+    : 'background:var(--card,#fff);color:var(--ink,#12263a);border:1px solid var(--line,#c6d6df);border-radius:18px;box-shadow:0 24px 70px #0005;';
+  const bodyColors = xpSkin ? 'background:#ece9d8;' : 'background:var(--card,#fff);';
+  o.innerHTML = `<style>
+    #auth-modal-overlay .win{background:var(--card,#fff);color:var(--ink,#12263a)}
+    #auth-modal-overlay .wbody{background:var(--card,#fff);color:var(--ink,#12263a)}
+    #auth-modal-overlay .stage{background:var(--card,#fff);color:var(--ink,#12263a)}
+    #auth-modal-overlay .stage input{display:block;width:100%;min-width:0;box-sizing:border-box;margin-top:5px;padding:11px 12px;border:1px solid var(--line,#c6d6df);border-radius:10px;background:var(--bg,#f5f8fa);color:var(--ink,#12263a);font:inherit}
+    #auth-modal-overlay .stage label{display:block}
+    @media(max-width:480px){#auth-modal-overlay{align-items:center!important;padding:12px!important}#auth-modal-overlay .win{width:100%!important;max-height:calc(100dvh - 24px);overflow:auto}#auth-modal-overlay .stage{padding:16px!important}}
+  </style><div class="win" style="position:relative;inset:auto;float:none;flex:0 1 460px;width:min(460px,calc(100vw - 32px));max-width:460px;min-width:0;margin:auto;transform:none;box-sizing:border-box;${winColors}"><div class="wbody" style="width:100%;max-width:100%;box-sizing:border-box;margin:0 auto;${bodyColors}">${html}</div></div>`;
   const stage = o.querySelector('.stage');
-  if (stage) stage.style.cssText += ';width:100%;max-width:420px;box-sizing:border-box;margin:0 auto';
+  if (stage) stage.style.cssText += ';width:100%;max-width:420px;box-sizing:border-box;margin:0 auto;background:var(--card,#fff);color:var(--ink,#12263a)';
   o.onclick = e => { if (e.target === o) closeModal(); };
   document.body.appendChild(o);
   document.addEventListener('keydown', onEsc);
