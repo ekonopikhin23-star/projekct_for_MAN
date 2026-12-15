@@ -212,7 +212,7 @@ function renderHost(data, code) {
     <h3>Учасники та результати</h3>
     ${data.participants.length?'<div class="results">'+data.participants.map((p,i)=>`<div class="result-row"><b>${i+1}. ${esc(p.nickname)}</b><span>${p.score} балів · ${p.answered||0}/${data.total} відповідей ${p.completed?'· завершив': ''}</span></div>`).join('')+'</div>':'<p class="muted">Ще ніхто не приєднався.</p>'}
     ${data.status==='completed'?'<p class="success">Кімнату завершено. Результати збережені.</p>':''}
-    <div class="row"><button class="secondary" id="view-report">${reportOpen?'Оновити відповіді учнів':'Переглянути відповіді учнів'}</button>${data.status==='completed'?'<button class="secondary" id="delete-session">Видалити тест</button>':''}</div>
+    <div class="row"><button class="secondary" id="view-report">${reportOpen?'Оновити відповіді учнів':'Переглянути відповіді учнів'}</button><button class="secondary" id="delete-session">Видалити кімнату</button></div>
     <div id="session-report" ${reportOpen?'':'hidden'}>${reportOpen?(reportHtml||'<p class="muted">Завантаження відповідей…</p>'):''}</div>
   `;
   $('#host-start')?.addEventListener('click', async()=>hostAction('start_quiz_session',data.id));
