@@ -74,8 +74,21 @@ async function handleAuthSubmit() {
   const password = document.getElementById('auth-pass').value;
   const name = document.getElementById('auth-name')?.value.trim();
   const errEl = document.getElementById('auth-err'); errEl.hidden = true;
-  try { name ? await authApi.signUp(email, password, name) : await authApi.signIn(email, password); closeModal(); }
-  catch (e) { errEl.textContent = e.message; errEl.hidden = false; }
+  try {
+    if (name) {
+      await authApi.signUp(email, password, name);
+      closeModal();
+      showModal(`<div class="stage" style="max-width:380px;text-align:center">
+        <h2>Реєстрація успішна!</h2>
+        <p>Підтвердіть свою електронну пошту. Ми надіслали лист із посиланням для підтвердження на вказану адресу.</p>
+        <button class="btn" id="signup-confirm-close">Зрозуміло</button>
+      </div>`);
+      document.getElementById('signup-confirm-close').onclick = closeModal;
+    } else {
+      await authApi.signIn(email, password);
+      closeModal();
+    }
+  } catch (e) { errEl.textContent = e.message; errEl.hidden = false; }
 }
 
 function showProfileModal() {
