@@ -60,18 +60,30 @@ async function loadMySessions() {
   const hostItems=items.filter(s=>s.role==='host');
   const participantItems=items.filter(s=>s.role==='participant');
   const render=(s,role)=>`
-    <button class="history-item" data-code="${esc(s.code)}" data-role="${role}">
-      <span><b>${esc(s.title||'Кімната '+s.code)}</b><small>${role==='host'?'Ведучий':'Учасник'} · ${esc(modeName(s.mode))} · ${esc(s.status==='completed'?'Завершено':s.status==='active'?'Активна':'Очікує запуску')}</small></span>
-      <strong>${esc(s.code)}</strong>
-    </button>`;
+    <div class="history-entry" style="display:flex;gap:8px;align-items:stretch">
+      <button class="history-item" data-code="${esc(s.code)}" data-role="${role}" style="flex:1;min-width:0">
+        <span><b>${esc(s.title||'Кімната '+s.code)}</b><small>${role==='host'?'Ведучий':'Учасник'} · ${esc(modeName(s.mode))} · ${esc(s.status==='completed'?'Завершено':s.status==='active'?'Активна':'Очікує запуску')}</small></span>
+        <strong>${esc(s.code)}</strong>
+      </button>
+      ${role==='participant'?'<button class="secondary" type="button" data-remove-participant="'+esc(s.code)+'" title="Прибрати зі списку">✕</button>':''}
+    </div>`;
   $('#my-sessions').innerHTML=(items.length
     ? (hostItems.length?'<p class="eyebrow">Мої кімнати</p>'+hostItems.map(s=>render(s,'host')).join(''):'')
       +(participantItems.length?'<p class="eyebrow">Тести, до яких я приєднався</p>'+participantItems.map(s=>render(s,'participant')).join(''):'')
     : '<p class="muted">Після створення або приєднання кімнати вона з’явиться тут і залишиться після повторного відкриття сторінки.</p>');
   $('#my-sessions').querySelectorAll('[data-code]').forEach(b => b.onclick = () => {
     const item=items.find(s=>s.code===b.dataset.code && s.role===b.dataset.role);
-    if(b.dataset.role==='participant') openParticipant(item.code,item.token);
-    else openHost(item.code);
+    if(b.dataset.role==='participant') openParticipant(item.code,item.token||localStorage.getItem('quizParticipant:'+item.code));
+    else openHost(b.dataset.code);
+  });
+  $('#my-sessions').querySelectorAll('[data-remove-participant]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const code=b.dataset.removeParticipant;
+    const saved=readSavedSessions().filter(s=>!(s.code===code&&s.role==='participant'));
+    localStorage.setItem('quizSavedSessions',JSON.stringify(saved));
+    localStorage.removeItem('quizParticipant:'+code);
+    loadMySessions();
+    note('Кімнату прибрано з твоїх сесій. Сам тест і результати інших учасників не видалено.');
   });
 }
 
