@@ -344,17 +344,18 @@ end;
 $$;
 
 drop function if exists public.delete_quiz_session(uuid,uuid);
-create or replace function public.delete_quiz_session(p_session_id uuid,p_host_token uuid)
+create or replace function public.delete_quiz_session(p_session_id uuid,p_host_token uuid default null)
 returns jsonb
 language plpgsql security definer set search_path=public
-as $$
+as $
 begin
   delete from public.quiz_sessions
-  where id=p_session_id and host_token=p_host_token;
-  if not found then raise exception 'Не вдалося видалити тест: перевір ключ ведучого.'; end if;
+  where id=p_session_id
+    and (host_id=auth.uid() or (p_host_token is not null and host_token=p_host_token));
+  if not found then raise exception 'Не вдалося видалити кімнату: немає прав власника або ключ ведучого неправильний.'; end if;
   return jsonb_build_object('deleted',true);
 end;
-$$;
+$;
 
 revoke all on function public.get_quiz_session_report(text,uuid) from public,anon,authenticated;
 grant execute on function public.get_quiz_session_report(text,uuid) to anon,authenticated;
