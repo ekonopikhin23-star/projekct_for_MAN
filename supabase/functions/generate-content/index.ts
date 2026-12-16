@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
     const requestedCount = Number(body?.count) || 5;
     const count = Math.max(
       3,
-      Math.min(kind === "map" ? 10 : (bookText ? 5 : 20), requestedCount),
+      Math.min(kind === "map" ? 10 : 20, requestedCount),
     );
 
     if (!kind || topic.length < 3) {
