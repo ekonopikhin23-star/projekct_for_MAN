@@ -48,7 +48,6 @@ html[data-skin="xp"] a{color:#003399}
   <div class="actions">
     <a class="btn" href="sessions.html#join">Приєднатися до тесту</a>
     <a class="btn ghost" href="login.html">Увійти / Зареєструватися</a>
-    <button class="btn ghost" id="google-login" type="button">Увійти через Google</button>
     <a class="btn ghost" href="app.html">Перейти до квізів</a>
   </div>
   <p class="note" id="note" hidden></p>
@@ -64,16 +63,6 @@ try {
   });
   const { data: { session } } = await supabase.auth.getSession();
   if (session) location.replace('app.html');
-  document.getElementById('google-login').addEventListener('click', async () => {
-    try {
-      const { error } = await supabase.auth.signInWithOAuth({provider:'google',options:{redirectTo:'https://ekonopikhin23-star.github.io/projekct_for_MAN/app.html'}});
-      if (error) throw error;
-    } catch (error) {
-      const note=document.getElementById('note');
-      note.textContent='Не вдалося увійти через Google: '+(error.message||'невідома помилка');
-      note.hidden=false;
-    }
-  });
 } catch (e) {
   console.warn('Перевірка входу недоступна:', e);
   const note = document.getElementById('note');
