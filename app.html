@@ -1516,7 +1516,7 @@ $("#aigen").onclick=generateWithAI;
 <script type="module">
 // Вхід і профіль у шапці. Окремий модуль: якщо Supabase недоступний, застосунок працює як раніше.
 try {
-  const { initAuth, onAuthChange } = await import('./auth-ui.js');
+  const { initAuth, onAuthChange } = await import('./auth-ui.js?v=20261216-no-oauth');
   let wasLoggedIn = false;
   onAuthChange(user => {
     if (user) wasLoggedIn = true;
