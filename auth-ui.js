@@ -55,18 +55,10 @@ function showAuthModal(mode) {
     ${!isLogin?'<label>Нікнейм <input type="text" id="auth-name" required minlength="2" maxlength="30" autocomplete="username"></label>':''}</div>
     <div class="row" style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px"><button class="btn" id="auth-submit">${isLogin?'Увійти':'Зареєструватися'}</button>
     <button class="btn ghost" id="auth-cancel">Скасувати</button></div>
-    <div class="row" style="display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;margin-top:12px"><button class="btn ghost sm" id="auth-github">GitHub</button>
-    <button class="btn ghost sm" id="auth-google">Google</button></div>
     <p class="err" id="auth-err" hidden></p></div>`;
   showModal(html);
   document.getElementById('auth-submit').onclick = handleAuthSubmit;
   document.getElementById('auth-cancel').onclick = closeModal;
-  document.getElementById('auth-github').onclick = () => authApi.signInWithOAuth('github');
-  document.getElementById('auth-google').onclick = async () => {
-    const errEl = document.getElementById('auth-err');
-    try { await authApi.signInWithOAuth('google'); }
-    catch (e) { errEl.textContent = e.message || 'Не вдалося почати вхід через Google.'; errEl.hidden = false; }
-  };
 }
 
 async function handleAuthSubmit() {
