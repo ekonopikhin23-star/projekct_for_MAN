@@ -146,7 +146,7 @@ h2{font-size:20px;margin:0 0 4px}
 
 .f>span,.f>label{font-weight:700}
 
-.stage input[type=text],.stage textarea{width:100%;font:inherit;padding:8px 10px;border-radius:9px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.stage input[type=text],.stage input[type=number],.stage textarea{width:100%;font:inherit;padding:8px 10px;border-radius:9px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
 
 .stage input.inv{border-color:var(--bad)}
 
@@ -643,7 +643,7 @@ function startQuiz(t){
   const defaultCount=Math.min(10,maxCount);
   Q.innerHTML=`<section class="stage"><div class="sh"><b>${t.icon} ${esc(t.name)}</b><button class="back" id="bk">← Теми</button></div><div class="f"><label for="quiz-count">Скільки запитань пройти?</label><input id="quiz-count" type="number" min="1" max="${maxCount}" value="${defaultCount}" inputmode="numeric"><small class="sub">У цій темі доступно ${maxCount} запитань.</small></div><div class="row"><button class="btn" id="start-quiz">Почати тест</button></div></section>`;
   qq("#bk").onclick=()=>themes();
-  qq("#start-quiz").onclick=()=>{const n=Number(qq("#quiz-count").value);if(!Number.isInteger(n)||n<1||n>maxCount){qq("#quiz-count").focus();qq("#quiz-count").setCustomValidity("Введіть число від 1 до "+maxCount+".");qq("#quiz-count").reportValidity();return;}runQuiz(n);};
+  qq("#start-quiz").onclick=()=>{qq("#quiz-count").setCustomValidity("");const n=Number(qq("#quiz-count").value);if(!Number.isInteger(n)||n<1||n>maxCount){qq("#quiz-count").focus();qq("#quiz-count").setCustomValidity("Введіть число від 1 до "+maxCount+".");qq("#quiz-count").reportValidity();return;}runQuiz(n);};
 
   function runQuiz(count){
   const qs=sh(t.qs).slice(0,count),fx=["🎉","✨",t.icon];let i=0,ok=0,run=0;
