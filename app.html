@@ -395,7 +395,7 @@ html[data-skin=xp] .pack{border-width:1px;border-left-width:6px;border-radius:4p
 <div class="hr"><nav><button id="tq" class="on">Квіз</button><button id="tg">Де це?</button><button id="tw">🛠 Майстерня</button></nav><a class="btn ghost sm" href="sessions.html" style="text-decoration:none">🏠 Кімнати</a><span id="auth-area" class="hr"></span><button id="op" class="btn ghost sm">🎨 Оформлення</button></div></header>
 
 <section id="opts" class="opts" hidden></section>
-<div id="ai-modal" class="ai-modal" hidden><section class="ai-window" role="dialog" aria-modal="true" aria-labelledby="ai-title"><div class="sh"><b id="ai-title">✨ Створити за допомогою ШІ</b><button type="button" class="close-ai" id="ai-close" aria-label="Закрити">×</button></div><p class="sub">Опиши, який матеріал потрібно створити. Результат з’явиться у твоїх власних темах або питаннях на карті.</p><div class="pubf" style="max-width:100%"><select id="aikind" aria-label="Тип матеріалу"><option value="theme">🧠 Квіз</option><option value="map">📍 Карта</option></select><select id="aibook" aria-label="Шкільний підручник" disabled><option value="">📚 Підручники — Coming soon</option></select><textarea id="aitopic" rows="3" maxlength="500" placeholder="Наприклад: Створи квіз про фотосинтез"></textarea><select id="aicount" aria-label="Кількість елементів"><option value="5">5 запитань / точок</option><option value="10">10 запитань / точок</option><option value="15">15 запитань (лише квіз)</option><option value="20">20 запитань (лише квіз)</option></select><button class="btn" id="aigen">✨ Згенерувати</button><div class="res" id="aistatus" role="status" aria-live="polite"></div></div></section></div>
+<div id="ai-modal" class="ai-modal" hidden><section class="ai-window" role="dialog" aria-modal="true" aria-labelledby="ai-title"><div class="sh"><b id="ai-title">✨ Створити за допомогою ШІ</b><button type="button" class="close-ai" id="ai-close" aria-label="Закрити">×</button></div><p class="sub">Опиши, який матеріал потрібно створити. Результат з’явиться у твоїх власних темах або питаннях на карті.</p><div class="pubf" style="max-width:100%"><select id="aikind" aria-label="Тип матеріалу"><option value="theme">🧠 Квіз</option><option value="map">📍 Карта</option></select><select id="aibook" aria-label="Шкільний підручник" disabled><option value="">📚 Підручники — Coming soon</option></select><textarea id="aitopic" rows="3" maxlength="500" placeholder="Наприклад: Створи квіз про фотосинтез"></textarea><label for="aicount">Кількість запитань / точок (квіз: 3–20, карта: 3–10)</label><input id="aicount" type="number" min="3" max="20" step="1" value="10" inputmode="numeric" aria-label="Кількість запитань або точок"><button class="btn" id="aigen">✨ Згенерувати</button><div class="res" id="aistatus" role="status" aria-live="polite"></div></div></section></div>
 
 <main id="quiz"></main>
 
@@ -619,9 +619,9 @@ function themes(msg){
 
   try{localStorage.setItem("sessionQuizCatalog",JSON.stringify(L.map((t,i)=>({id:String(i),name:String(t.name||"Без назви"),qs:(t.qs||[]).slice(0,100).map(q=>({q:String(q.q||""),o:(q.o||[]).slice(0,4).map(String)})).filter(q=>q.q&&q.o.length>=2)}))));}catch(e){}
 
-  Q.innerHTML='<h2>Оберіть тему</h2><p class="sub">До 10 питань у темі. Власну тему можна створити з таблиці й додати до питань малюнки.</p><div class="themes">'+
+  Q.innerHTML='<h2>Оберіть тему</h2><p class="sub">Кількість запитань у власній темі можна визначити самостійно під час запуску тесту. Додавай нові рядки в редакторі, щоб збільшити тест.</p><div class="themes">'+
 
-  L.map((t,i)=>`<div class="cw"><button class="theme" data-i="${i}" style="${t.st}"><span class="ti">${t.icon}</span><b>${esc(t.name)}</b><span>Рекорд: ${store.get("best:"+t.key)} з ${Math.min(10,t.qs.length)}</span></button>${t.ci!=null?`<button class="ed" data-e="${t.ci}" aria-label="Редагувати тему">✎</button>`:""}</div>`).join("")+
+  L.map((t,i)=>`<div class="cw"><button class="theme" data-i="${i}" style="${t.st}"><span class="ti">${t.icon}</span><b>${esc(t.name)}</b><span>Рекорд: ${store.get("best:"+t.key)} з ${t.qs.length}</span></button>${t.ci!=null?`<button class="ed" data-e="${t.ci}" aria-label="Редагувати тему">✎</button>`:""}</div>`).join("")+
 
   '<button class="theme add" id="add"><span class="ti">＋</span><b>Створити свою тему</b><span>З таблиці або вручну</span></button></div><div class="row"><button class="btn ghost" type="button" data-open-ai="theme">✨ Створити за допомогою ШІ</button></div>'+fileBar();
 
@@ -639,7 +639,14 @@ function themes(msg){
 
 function startQuiz(t){
 
-  const qs=sh(t.qs).slice(0,10),fx=["🎉","✨",t.icon];let i=0,ok=0,run=0;
+  const maxCount=Math.min(100,t.qs.length);
+  const defaultCount=Math.min(10,maxCount);
+  Q.innerHTML=`<section class="stage"><div class="sh"><b>${t.icon} ${esc(t.name)}</b><button class="back" id="bk">← Теми</button></div><div class="f"><label for="quiz-count">Скільки запитань пройти?</label><input id="quiz-count" type="number" min="1" max="${maxCount}" value="${defaultCount}" inputmode="numeric"><small class="sub">У цій темі доступно ${maxCount} запитань.</small></div><div class="row"><button class="btn" id="start-quiz">Почати тест</button></div></section>`;
+  qq("#bk").onclick=()=>themes();
+  qq("#start-quiz").onclick=()=>{const n=Number(qq("#quiz-count").value);if(!Number.isInteger(n)||n<1||n>maxCount){qq("#quiz-count").focus();qq("#quiz-count").setCustomValidity("Введіть число від 1 до "+maxCount+".");qq("#quiz-count").reportValidity();return;}runQuiz(n);};
+
+  function runQuiz(count){
+  const qs=sh(t.qs).slice(0,count),fx=["🎉","✨",t.icon];let i=0,ok=0,run=0;
 
   (function show(){
 
@@ -694,6 +701,8 @@ function startQuiz(t){
     if(perfect)for(let n=0;n<6;n++)setTimeout(()=>burst(innerWidth*(.15+Math.random()*.7),innerHeight*.35,26,["🎉","🎊","⭐",t.icon]),n*180);
 
     else if(ok>=qs.length*.6)burst(innerWidth/2,innerHeight*.3,24,["✨",t.icon]);
+
+  }
 
   }
 
@@ -1426,7 +1435,8 @@ function addPack(d){
 }
 
 async function generateWithAI(){
-  const btn=$("#aigen"),msg=$("#aistatus"),kind=$("#aikind").value,topic=$("#aitopic").value.trim(),count=+$("#aicount").value;
+  const btn=$("#aigen"),msg=$("#aistatus"),kind=$("#aikind").value,topic=$("#aitopic").value.trim(),count=Number($("#aicount").value),maxCount=kind==="map"?10:20;
+  if(!Number.isInteger(count)||count<3||count>maxCount){$("#aicount").setCustomValidity("Введіть ціле число від 3 до "+maxCount+".");$("#aicount").reportValidity();return;}$("#aicount").setCustomValidity("");
   const book=null;
   if(!topic){msg.textContent="Спочатку напиши, який квіз потрібно створити.";return}
   if(book&&kind!=="theme"){msg.textContent="Підручники зараз використовуються для створення квізів. Обери тип «Квіз».";return}
@@ -1550,13 +1560,13 @@ const clk=()=>{$("#clk").textContent=new Date().toLocaleTimeString("uk",{hour:"2
 applySet();
 
 const aiModal=$("#ai-modal");
-function openAi(kind){aiModal.hidden=false;$("#aikind").value=kind||"theme";$("#aicount").innerHTML=(kind==="map"?[5,10]:[5,10,15,20]).map(n=>`<option value="${n}">${n} ${kind==="map"?"точок":"запитань"}</option>`).join("");$("#aistatus").textContent="";$("#aitopic").focus();}
+function openAi(kind){const isMap=kind==="map";aiModal.hidden=false;$("#aikind").value=kind||"theme";$("#aicount").max=isMap?"10":"20";$("#aicount").value=isMap?"5":"10";$("#aicount").setCustomValidity("");$("#aistatus").textContent="";$("#aitopic").focus();}
 function closeAi(){aiModal.hidden=true;}
 document.addEventListener("click",e=>{const trigger=e.target.closest("[data-open-ai]");if(trigger)openAi(trigger.dataset.openAi||"theme");});
 $("#ai-close").onclick=closeAi;
 aiModal.addEventListener("click",e=>{if(e.target===aiModal)closeAi();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!aiModal.hidden)closeAi();});
-$("#aikind").onchange=()=>{const isMap=$("#aikind").value==="map";$("#aicount").innerHTML=(isMap?[5,10]:[5,10,15,20]).map(n=>`<option value="${n}">${n} ${isMap?"точок":"запитань"}</option>`).join("");};
+$("#aikind").onchange=()=>{const isMap=$("#aikind").value==="map";$("#aicount").max=isMap?"10":"20";$("#aicount").value=isMap?"5":"10";$("#aicount").setCustomValidity("");};
 $("#aigen").onclick=generateWithAI;
 
 </script>
