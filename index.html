@@ -46,7 +46,6 @@ html[data-skin="xp"] a{color:#003399}
   <h1>Квіз і карта</h1>
   <p>Вікторини за темами, гра «Де це?» на карті та майстерня власних питань.</p>
   <div class="actions">
-    <a class="btn" href="sessions.html#join">Приєднатися до тесту</a>
     <a class="btn ghost" href="login.html">Увійти / Зареєструватися</a>
     <a class="btn ghost" href="app.html">Перейти до квізів</a>
   </div>
@@ -59,7 +58,7 @@ html[data-skin="xp"] a{color:#003399}
 try {
   const { supabase } = await import('./supabase-client.js');
   supabase.auth.onAuthStateChange((event, session) => {
-    if (session && ['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event)) location.replace('sessions.html#join');
+    if (session && ['SIGNED_IN','INITIAL_SESSION','TOKEN_REFRESHED'].includes(event)) location.replace('app.html');
   });
   const { data: { session } } = await supabase.auth.getSession();
   if (session) location.replace('app.html');
