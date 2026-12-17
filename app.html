@@ -1164,9 +1164,9 @@ function mapInit(onPick){
 
 function geoMenu(msg){
 
-  G.innerHTML=`<h2>Де це?</h2><p class="sub">5 раундів. Чим ближче ваша мітка, тим більше очок. Оберіть режим.</p><div class="themes">`+
+  G.innerHTML=`<h2>Де це?</h2><p class="sub">5 раундів. За кожне запитання можна отримати 1 бал: влучили — 1, не влучили — 0. Оберіть режим.</p><div class="themes">`+
 
-  MODES.map(m=>`<button class="theme" data-m="${m[0]}"><span class="ti">${m[1]}</span><b>${m[2]}</b><span>${m[3]}${m[0]=="m"?` · питань: ${CM.length}`:""} · рекорд: ${store.get("best:geo:"+m[0])}</span></button>`).join("")+`</div>
+  MODES.map(m=>`<button class="theme" data-m="${m[0]}"><span class="ti">${m[1]}</span><b>${m[2]}</b><span>${m[3]}${m[0]=="m"?` · питань: ${CM.length}`:""} · рекорд: ${store.get("best:geo:hit:"+m[0])} з 5</span></button>`).join("")+`</div>
 
   <h2 style="margin-top:26px">Мої питання на карті</h2><p class="sub">Питання зберігаються окремими наборами за темами. Оберіть тему, щоб пройти лише її питання.</p>
 
@@ -1216,7 +1216,7 @@ function startGeo(mode,topic){
 
     const p=rounds[r];guess=null;done=false;M.clear();UAM?M.ukraine():M.world();
 
-    gg("#gi").textContent=`Раунд ${r+1} з ${rounds.length}`;gg("#gs").textContent=`Очки: ${total}`;
+    gg("#gi").textContent=`Раунд ${r+1} з ${rounds.length}`;gg("#gs").textContent=`Бали: ${total} з ${rounds.length}`;
 
     gg("#ck").textContent=ASK[p.k];gg("#cl").textContent=p.k=="r"?"Річка "+p.n:p.c;gg("#ch").textContent=p.k=="r"?p.c:"";
 
@@ -1234,17 +1234,17 @@ function startGeo(mode,topic){
 
     else{d=dist(guess[0],guess[1],p.x,p.y);at=[p.x,p.y];if(p.k=="m"&&p.r>0){M.terr(p.x,p.y,p.r);d=Math.max(0,d-p.r)}}
 
-    const sc=UAM?200:p.k=="r"?600:p.k=="m"?500+p.r:1500,pt=Math.round(5000*Math.exp(-Math.max(0,d-(UAM?5:15))/sc));total+=pt;
+    // Одне запитання = максимум 1 бал. Для точкових об'єктів допускаємо похибку 50 км, для річок — 20 км.
+    const tolerance=p.k=="r"?20:50;
+    const hit=d<=tolerance;
+    const pt=hit?1:0;
+    total+=pt;
 
     M.target(at[0],at[1]);M.link(guess[0],guess[1],at[0],at[1]);
 
-    const km=Math.round(d).toLocaleString("uk");
+    gg("#rs").innerHTML=`<b>${p.k=="r"?"Річка "+esc(p.n):esc(p.n)}</b>: <strong style="color:${hit?"var(--ok)":"var(--bad)"}">${hit?"Влучили!":"Не влучили."}</strong> ${hit?"+1 бал":"0 балів"}.`;
 
-    gg("#rs").innerHTML=p.k=="r"?`<b>Річка ${esc(p.n)}</b>: ваша мітка за ${km} км від русла, це ${pt} з 5000 очок.`
-
-      :`<b>${esc(p.n)}</b>: ${d==0&&p.k=="m"&&p.r?"ви потрапили в потрібну територію":`ви схибили на ${km} км`}, це ${pt} з 5000 очок.`;
-
-    gg("#gs").textContent=`Очки: ${total}`;
+    gg("#gs").textContent=`Бали: ${total} з ${rounds.length}`;
 
     go.textContent=r+1<rounds.length?"Далі":"Показати підсумок";go.onclick=()=>{r++;r<rounds.length?round():end()};
 
@@ -1252,11 +1252,11 @@ function startGeo(mode,topic){
 
   function end(){
 
-    const k="best:geo:"+mode,prev=store.get(k);if(total>prev)store.set(k,total);const max=rounds.length*5000;
+    const k="best:geo:hit:"+mode,prev=store.get(k);if(total>prev)store.set(k,total);const max=rounds.length;
 
-    const m=total>=max*.8?"Ви справжній географ":total>=max*.5?"Добре знаєте карту":total>=max*.25?"Непогано, є куди рости":"Карта поки дається нелегко";
+    const m=total===max?"Усі відповіді правильні!":total>=Math.ceil(max*.6)?"Чудовий результат!":total>0?"Є правильні відповіді!":"Спробуйте ще раз!";
 
-    G.innerHTML=`<div class="end"><div class="big">${total}</div><h2>${m}</h2><p class="sub">з ${max.toLocaleString("uk")} · рекорд: ${Math.max(prev,total)}</p>
+    G.innerHTML=`<div class="end"><div class="big">${total}</div><h2>${m}</h2><p class="sub">з ${max} балів · рекорд: ${Math.max(prev,total)} з ${max}</p>
 
     <div class="row" style="justify-content:center"><button class="btn" id="ga">Грати ще</button><button class="btn ghost" id="gb">Інший режим</button></div></div>`;
 
