@@ -194,7 +194,7 @@ as $$
 declare
   v_count integer;
 begin
-  if auth.uid() is null or public.is_admin() then
+  if auth.uid() is null then
     return new;
   end if;
 
