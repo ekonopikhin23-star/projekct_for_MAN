@@ -746,7 +746,8 @@ function editor(ci){
 
     <td><button class="back" data-d="${y}" aria-label="Видалити рядок ${y+1}">✕</button></td></tr>`).join("")}</tbody></table></div></div>
 
-    <div class="row"><button class="btn ghost" id="ar">＋ Додати рядок</button><button class="btn ghost" id="pt">Вставити з таблиці</button><button class="btn ghost" id="cv">Таблиця у CSV</button></div>
+    <div class="row"><button class="btn ghost" id="ar">＋ Додати рядок</button><button class="btn ghost" id="pt">Вставити з таблиці</button><button class="btn ghost" id="excel-template">📥 Шаблон для Excel</button><label class="btn ghost filelb">📤 Імпортувати CSV<input type="file" id="csv-in" accept=".csv,text/csv" hidden></label><button class="btn ghost" id="cv">Таблиця у CSV</button></div>
+    <p class="sub">Шаблон відкривається в Excel. Заповни колонки та збережи файл у форматі CSV UTF-8, щоб імпортувати його назад.</p>
 
     ${ed.paste?`<div class="f" style="margin-top:12px"><label for="pa">Скопіюйте клітинки з Excel або Google Таблиць і вставте сюди. Колонки: питання, правильна відповідь, хибні відповіді.</label><textarea id="pa" rows="5"></textarea><div><button class="btn" id="po">Додати в таблицю</button></div></div>`:""}
 
@@ -775,6 +776,26 @@ function editor(ci){
     qq("#ar").onclick=()=>{ed.rows.push(blank());draw()};
 
     qq("#pt").onclick=()=>{ed.paste=!ed.paste;draw()};
+
+    qq("#excel-template").onclick=async()=>{
+      const csv="\\ufeff"+HD.join(";")+"\\r\\n";
+      const m=await saveFile("shablon-kvizu-Excel.csv",csv,qq(".fx"));
+      qq("#em").textContent=m||"";
+    };
+
+    qq("#csv-in").onchange=e=>{
+      const file=e.target.files[0];if(!file)return;
+      const reader=new FileReader();
+      reader.onload=()=>{
+        const imported=parse(String(reader.result||""));
+        if(!imported.length){ed.msg="У CSV не знайдено рядків. Перевір колонки: питання, правильна відповідь і хоча б одна хибна.";return draw()}
+        ed.rows=imported.map(row=>[...row.slice(0,5),""]);
+        ed.bad=[];ed.msg="Імпортовано рядків: "+imported.length+". Перевір їх і натисни «Зберегти тему».";
+        draw();
+      };
+      reader.onerror=()=>{ed.msg="Не вдалося прочитати CSV-файл.";draw()};
+      reader.readAsText(file,"UTF-8");
+    };
 
     qq("#cv").onclick=async()=>{
 
@@ -1206,9 +1227,10 @@ function startGeo(mode,topic){
 
   <div class="clue"><small id="ck"></small><b id="cl"></b><span class="hint" id="ch"></span></div>${mapBox()}
 
-  <div class="res" id="rs"></div><div class="row"><button class="btn" id="go" disabled>Вгадати</button></div>`;
+  <div class="res" id="rs"></div><div class="row"><button class="btn" id="go" disabled>Вгадати</button><button class="btn ghost" type="button" id="geo-exit">← Вийти з карти</button></div>`;
 
   const go=gg("#go");
+  gg("#geo-exit").onclick=()=>geoMenu("Ви вийшли з гри на карті.");
 
   const M=mapInit((lon,lat)=>{if(done)return false;guess=[lon,lat];go.disabled=false;return true});
 
@@ -1342,13 +1364,14 @@ const entOf=d=>d&&d.format=="quiz-geo-pack"&&(d.kind=="theme"||d.kind=="map")&&t
 async function showShop(msg){
   S.innerHTML=`<h2>🛠 Майстерня</h2><p class="sub">Створюй, переглядай та публікуй власні квізи й карти.</p>
   <div class="toolbar"><input type="text" id="sq" placeholder="Пошук" value="${esc(SF.q)}" aria-label="Пошук"><select id="sk" aria-label="Тип"><option value="all">Усе</option><option value="theme">Теми квізів</option><option value="map">Питання на карті</option></select><select id="so" aria-label="Сортування"><option value="new">Нові</option><option value="az">За назвою</option></select><button class="btn ghost sm" id="sr">↻ Оновити</button></div>
-  <div class="res fm" role="status"></div><div class="shopgrid" id="pg">Завантаження…</div><div id="pubbox"></div>`;
+  <div class="res fm" role="status"></div><p class="sub" id="pack-quota">Безкоштовний ліміт: до 10 пакетів на акаунт.</p><div class="shopgrid" id="pg">Завантаження…</div><div id="pubbox"></div>`;
   ss("#sk").value=SF.kind;ss("#so").value=SF.sort;ss(".fm").textContent=msg||"";
   ss("#sq").oninput=e=>{SF.q=e.target.value;grid()};ss("#sk").onchange=e=>{SF.kind=e.target.value;grid()};ss("#so").onchange=e=>{SF.sort=e.target.value;grid()};
   ss("#sr").onclick=()=>showShop();
   try{
     const api=await getPacksApi(),rows=await api.getMine();
     PK=rows.map(row=>{const p=entOf(row.data);return p?{...p,id:row.id,status:row.status,author:row.profiles?.username||row.profiles?.github_login||p.author,ts:row.created_at?new Date(row.created_at).getTime():p.ts,data:row.data}:null}).filter(Boolean);
+    ss("#pack-quota").textContent="Використано пакетів: "+PK.length+" із 10. Видалення власного пакета звільняє місце.";
     grid();pubForm();
   }catch(e){
     PK=[];ss("#pg").textContent="Не вдалося завантажити пакети із Supabase: "+(e.message||"невідома помилка")+". Перевірте, чи створено таблиці з файлу supabase/schema.sql та чи налаштовані RLS-політики.";
@@ -1435,6 +1458,7 @@ function pubForm(){
   ss("#pt").onchange=sync;sync();
   ss("#pp").onclick=async()=>{
     const btn=ss("#pp");btn.disabled=true;
+    if(PK.length>=10){ss(".fm").textContent="Досягнуто безкоштовний ліміт: 10 пакетів. Видали один зі своїх пакетів, щоб опублікувати новий.";btn.disabled=false;return}
     const v=ss("#pt").value,title=(ss("#ptl").value.trim()||"Без назви").slice(0,40),desc=ss("#pd").value.trim().slice(0,120);
     let pack=v=="m"?{kind:"map",icon:"📍",color:"#0c8599",n:CM.length,map:CM}:(t=>({kind:"theme",icon:t.icon,color:t.color,n:t.qs.length,theme:t}))(C[+v.slice(2)]);
     pack={format:"quiz-geo-pack",v:1,...pack,title,desc,ts:Date.now()};
