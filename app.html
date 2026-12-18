@@ -1264,7 +1264,14 @@ function startGeo(mode,topic){
 
     M.target(at[0],at[1]);M.link(guess[0],guess[1],at[0],at[1]);
 
-    gg("#rs").innerHTML=`<b>${p.k=="r"?"Річка "+esc(p.n):esc(p.n)}</b>: <strong style="color:${hit?"var(--ok)":"var(--bad)"}">${hit?"Влучили!":"Не влучили."}</strong> ${hit?"+1 бал":"0 балів"}.`;
+    const km=Math.round(d).toLocaleString("uk");
+    const feedback=hit
+      ?(d<=2?"Ідеально! Просто в ціль!":"Чудово, ви влучили!")
+      :d<=100?"Майже! Трохи точніше — і буде влучання."
+      :d<=500?"Непогано, але можна краще!"
+      :d<=1500?"Є куди вдосконалюватися. Придивіться уважніше до карти."
+      :"Не засмучуйтеся — наступна спроба може бути значно кращою!";
+    gg("#rs").innerHTML=`<b>${p.k=="r"?"Річка "+esc(p.n):esc(p.n)}</b>: <strong style="color:${hit?"var(--ok)":"var(--bad)"}">${hit?"Влучили!":"Не влучили."}</strong> ${hit?"+1 бал":"0 балів"}. ${hit?"Відхилення":"Ви схибили на"}: <b>${km} км</b>.<br><strong>${feedback}</strong>`;
 
     gg("#gs").textContent=`Бали: ${total} з ${rounds.length}`;
 
@@ -1276,7 +1283,7 @@ function startGeo(mode,topic){
 
     const k="best:geo:hit:"+mode,prev=store.get(k);if(total>prev)store.set(k,total);const max=rounds.length;
 
-    const m=total===max?"Усі відповіді правильні!":total>=Math.ceil(max*.6)?"Чудовий результат!":total>0?"Є правильні відповіді!":"Спробуйте ще раз!";
+    const m=total===max?"Бездоганно! Ви справжній знавець карти!":total>=Math.ceil(max*.8)?"Чудовий результат! Так тримати!":total>=Math.ceil(max*.6)?"Непогано, але можна краще!":total>0?"Є правильні відповіді. Ще трохи практики — і буде краще!":"Не засмучуйтеся! Спробуйте ще раз — усе вийде!";
 
     G.innerHTML=`<div class="end"><div class="big">${total}</div><h2>${m}</h2><p class="sub">з ${max} балів · рекорд: ${Math.max(prev,total)} з ${max}</p>
 
