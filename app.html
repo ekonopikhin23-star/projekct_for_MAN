@@ -1369,8 +1369,11 @@ async function showShop(msg){
   ss("#sq").oninput=e=>{SF.q=e.target.value;grid()};ss("#sk").onchange=e=>{SF.kind=e.target.value;grid()};ss("#so").onchange=e=>{SF.sort=e.target.value;grid()};
   ss("#sr").onclick=()=>showShop();
   try{
-    const api=await getPacksApi(),rows=await api.getMine();
-    PK=rows.map(row=>{const p=entOf(row.data);return p?{...p,id:row.id,status:row.status,author:row.profiles?.username||row.profiles?.github_login||p.author,ts:row.created_at?new Date(row.created_at).getTime():p.ts,data:row.data}:null}).filter(Boolean);
+    const api=await getPacksApi();
+    const {supabase}=await import("./supabase-client.js");
+    const {data:{user}}=await supabase.auth.getUser();
+    const rows=await api.getMine();
+    PK=rows.map(row=>{const p=entOf(row.data);return p?{...p,id:row.id,isMine:row.author_id===user?.id,status:row.status,author:row.profiles?.username||row.profiles?.github_login||p.author,ts:row.created_at?new Date(row.created_at).getTime():p.ts,data:row.data}:null}).filter(Boolean);
     ss("#pack-quota").textContent="Використано пакетів: "+PK.length+" із 10. Видалення власного пакета звільняє місце.";
     grid();pubForm();
   }catch(e){
@@ -1387,8 +1390,19 @@ function grid(){
   g.innerHTML=L.map((p,i)=>{const status=p.status=="approved"?"Опубліковано":p.status=="rejected"?"Відхилено":"На модерації";
     return `<article class="pack" style="--c:${okc(p.color)}"><div class="ph">${esc(String(p.icon||"📚").slice(0,8))}</div>
     <div class="pb"><b>${esc(String(p.title||"Без назви").slice(0,40))}</b><small>${p.kind=="map"?"Питання на карті":"Тема квізу"} · ${+p.n||0} пит. · ${status}${p.author?" · "+esc(p.author):""}</small><p>${esc(String(p.desc||"").slice(0,120))}</p></div>
-    <div class="pa"><button class="btn sm" data-a="${i}">＋ Додати до моїх</button></div></article>`}).join("");
-  g.onclick=e=>{const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const p=L[+b.dataset.a];addPack(p.data);};
+    <div class="pa"><button class="btn sm" data-a="${i}">＋ Додати до моїх</button>'+(p.isMine?'<button class="btn ghost sm" data-del="'+i+'">Видалити</button>':'')+'</div></article>`}).join("");
+  g.onclick=async e=>{
+    const del=e.target.closest("[data-del]");
+    if(del){
+      const p=L[+del.dataset.del];if(!p?.isMine)return;
+      if(!confirm("Видалити свій пакет із майстерні? Це звільнить одне місце з безкоштовного ліміту."))return;
+      del.disabled=true;
+      try{const api=await getPacksApi();await api.delete(p.id);await showShop("Пакет видалено. Одне місце з ліміту звільнено.");}
+      catch(err){ss(".fm").textContent="Не вдалося видалити пакет: "+(err.message||"помилка");del.disabled=false;}
+      return;
+    }
+    const b=e.target.closest("[data-a]");if(!b||b.disabled)return;const p=L[+b.dataset.a];addPack(p.data);
+  };
 }
 
 function addPack(d){
