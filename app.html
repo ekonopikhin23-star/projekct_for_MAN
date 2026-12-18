@@ -1390,7 +1390,7 @@ function grid(){
   g.innerHTML=L.map((p,i)=>{const status=p.status=="approved"?"Опубліковано":p.status=="rejected"?"Відхилено":"На модерації";
     return `<article class="pack" style="--c:${okc(p.color)}"><div class="ph">${esc(String(p.icon||"📚").slice(0,8))}</div>
     <div class="pb"><b>${esc(String(p.title||"Без назви").slice(0,40))}</b><small>${p.kind=="map"?"Питання на карті":"Тема квізу"} · ${+p.n||0} пит. · ${status}${p.author?" · "+esc(p.author):""}</small><p>${esc(String(p.desc||"").slice(0,120))}</p></div>
-    <div class="pa"><button class="btn sm" data-a="${i}">＋ Додати до моїх</button>'+(p.isMine?'<button class="btn ghost sm" data-del="'+i+'">Видалити</button>':'')+'</div></article>`}).join("");
+    <div class="pa"><button class="btn sm" data-a="${i}">＋ Додати до моїх</button>${p.isMine?`<button class="btn ghost sm" data-del="${i}">Видалити</button>`:""}</div></article>`}).join("");
   g.onclick=async e=>{
     const del=e.target.closest("[data-del]");
     if(del){
