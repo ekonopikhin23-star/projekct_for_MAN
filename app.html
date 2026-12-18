@@ -1354,7 +1354,7 @@ function mapEd(i){
 /* ---------- Майстерня через Supabase ---------- */
 
 const S=$("#shop"),ss=s=>S.querySelector(s);
-let PK=[],SF={q:"",kind:"all",sort:"new"},packsApiPromise;
+let PK=[],MY_PACK_COUNT=0,SF={q:"",kind:"all",sort:"new"},packsApiPromise;
 try{localStorage.removeItem("schoolBooks")}catch(e){}
 const getPacksApi=()=>packsApiPromise||(packsApiPromise=import("./supabase-client.js").then(m=>m.packsApi));
 const hash=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7).toString(36);
@@ -1373,11 +1373,12 @@ async function showShop(msg){
     const {supabase}=await import("./supabase-client.js");
     const {data:{user}}=await supabase.auth.getUser();
     const rows=await api.getMine();
+    MY_PACK_COUNT=rows.filter(row=>row.author_id===user?.id).length;
     PK=rows.map(row=>{const p=entOf(row.data);return p?{...p,id:row.id,isMine:row.author_id===user?.id,status:row.status,author:row.profiles?.username||row.profiles?.github_login||p.author,ts:row.created_at?new Date(row.created_at).getTime():p.ts,data:row.data}:null}).filter(Boolean);
-    ss("#pack-quota").textContent="Використано пакетів: "+PK.length+" із 10. Видалення власного пакета звільняє місце.";
+    ss("#pack-quota").textContent="Використано пакетів: "+MY_PACK_COUNT+" із 10. Видалення власного пакета звільняє місце.";
     grid();pubForm();
   }catch(e){
-    PK=[];ss("#pg").textContent="Не вдалося завантажити пакети із Supabase: "+(e.message||"невідома помилка")+". Перевірте, чи створено таблиці з файлу supabase/schema.sql та чи налаштовані RLS-політики.";
+    PK=[];MY_PACK_COUNT=0;ss("#pg").textContent="Не вдалося завантажити пакети із Supabase: "+(e.message||"невідома помилка")+". Перевірте, чи створено таблиці з файлу supabase/schema.sql та чи налаштовані RLS-політики.";
     pubForm();
   }
 }
@@ -1472,7 +1473,7 @@ function pubForm(){
   ss("#pt").onchange=sync;sync();
   ss("#pp").onclick=async()=>{
     const btn=ss("#pp");btn.disabled=true;
-    if(PK.length>=10){ss(".fm").textContent="Досягнуто безкоштовний ліміт: 10 пакетів. Видали один зі своїх пакетів, щоб опублікувати новий.";btn.disabled=false;return}
+    if(MY_PACK_COUNT>=10){ss(".fm").textContent="Досягнуто безкоштовний ліміт: 10 пакетів. Видали один зі своїх пакетів, щоб опублікувати новий.";btn.disabled=false;return}
     const v=ss("#pt").value,title=(ss("#ptl").value.trim()||"Без назви").slice(0,40),desc=ss("#pd").value.trim().slice(0,120);
     let pack=v=="m"?{kind:"map",icon:"📍",color:"#0c8599",n:CM.length,map:CM}:(t=>({kind:"theme",icon:t.icon,color:t.color,n:t.qs.length,theme:t}))(C[+v.slice(2)]);
     pack={format:"quiz-geo-pack",v:1,...pack,title,desc,ts:Date.now()};
