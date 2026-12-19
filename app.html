@@ -420,6 +420,18 @@ html[data-skin=xp] .pack{border-width:1px;border-left-width:6px;border-radius:4p
   .row > .filelb{flex:1 1 100%;width:100%}
 }
 
+
+/* Центровані інформаційні повідомлення у стилі Windows XP */
+.info-modal{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;background:#07182799}
+.info-window{width:min(390px,100%);background:#ece9d8;color:#111;border:2px solid #2456a6;border-radius:7px;box-shadow:0 14px 42px #0008;font:13px Tahoma,Verdana,sans-serif;overflow:hidden}
+.info-title{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;color:#fff;font-weight:bold;background:linear-gradient(90deg,#0755b5,#3c8de8)}
+.info-title button{width:23px;height:21px;padding:0;border:1px solid #fff;background:#d8e7f8;color:#123;font-weight:bold;line-height:16px}
+.info-body{display:flex;align-items:flex-start;gap:13px;padding:20px 17px 16px;line-height:1.5}
+.info-icon{font-size:30px;line-height:1}
+.info-actions{display:flex;justify-content:center;padding:0 15px 16px}
+.info-actions button{min-width:82px;padding:5px 18px;border:1px solid #315b9b;border-radius:3px;background:linear-gradient(#fff,#dce7f5);color:#111;font:13px Tahoma,Verdana,sans-serif;box-shadow:inset 0 0 0 1px #fff}
+.info-actions button:focus-visible{outline:2px solid #175fc2;outline-offset:2px}
+
 </style>
 
 </head>
@@ -438,6 +450,8 @@ html[data-skin=xp] .pack{border-width:1px;border-left-width:6px;border-radius:4p
 
 <section id="opts" class="opts" hidden></section>
 <div id="ai-modal" class="ai-modal" hidden><section class="ai-window" role="dialog" aria-modal="true" aria-labelledby="ai-title"><div class="sh"><b id="ai-title">✨ Створити за допомогою ШІ</b><button type="button" class="close-ai" id="ai-close" aria-label="Закрити">×</button></div><p class="sub">Опиши, який матеріал потрібно створити. Результат з’явиться у твоїх власних темах або питаннях на карті.</p><div class="pubf" style="max-width:100%"><select id="aikind" aria-label="Тип матеріалу"><option value="theme">🧠 Квіз</option><option value="map">📍 Карта</option></select><textarea id="aitopic" rows="3" maxlength="500" placeholder="Наприклад: Створи квіз про фотосинтез"></textarea><label for="aicount">Кількість запитань / точок (квіз: 3–20, карта: 3–10)</label><input id="aicount" type="number" min="3" max="20" step="1" value="10" inputmode="numeric" aria-label="Кількість запитань або точок"><button class="btn" id="aigen">✨ Згенерувати</button><div class="res" id="aistatus" role="status" aria-live="polite"></div></div></section></div>
+<div id="info-modal" class="info-modal" hidden><section class="info-window" role="alertdialog" aria-modal="true" aria-labelledby="info-title"><div class="info-title"><span id="info-title">Важливе повідомлення</span><button type="button" id="info-x" aria-label="Закрити">×</button></div><div class="info-body"><span class="info-icon" id="info-icon">ℹ️</span><div id="info-text"></div></div><div class="info-actions"><button type="button" id="info-ok">OK</button></div></section></div>
+
 
 <main id="quiz"></main>
 
@@ -549,6 +563,17 @@ const saveC=()=>stor("customThemes",C),saveM=()=>stor("customMap",CM);
 
 const all=()=>[...Object.keys(T).map(k=>({name:k,icon:TH[k].i,qs:T[k].map(a=>({q:a[0],o:a.slice(1)})),st:stOf(TH[k]),key:k})),...C.map((c,i)=>({name:c.name,icon:c.icon,qs:c.qs,st:cust(c.color,c.icon),key:"c:"+c.name,ci:i}))];
 
+
+function showInfo(message,title="Важливе повідомлення",icon="ℹ️"){
+  const modal=$("#info-modal");if(!modal)return;
+  $("#info-title").textContent=title;$("#info-text").textContent=message;$("#info-icon").textContent=icon;
+  modal.hidden=false;$("#info-ok").focus();
+}
+function closeInfo(){$("#info-modal").hidden=true}
+$("#info-ok").onclick=closeInfo;$("#info-x").onclick=closeInfo;
+$("#info-modal").addEventListener("click",e=>{if(e.target.id==="info-modal")closeInfo()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("#info-modal").hidden)closeInfo()});
+
 const Q=$("#quiz"),qq=s=>Q.querySelector(s);
 
 
@@ -609,9 +634,9 @@ function bindFile(root,after){
 
   root.querySelector("[data-f=out]").onclick=async()=>{
 
-    if(!C.length&&!CM.length){fm.textContent="Спочатку створіть власну тему або питання на карті.";return}
+    if(!C.length&&!CM.length){showInfo("Поки що немає власних квізів або питань на карті. Спочатку створіть хоча б одне запитання, а потім збережіть його у файл.","Немає питань","⚠️");return}
 
-    const m=await saveFile("my-quiz-questions.json",JSON.stringify({app:"quiz-geo",v:1,themes:C,map:CM}),fx);fm.textContent=m};
+    const m=await saveFile("my-quiz-questions.json",JSON.stringify({app:"quiz-geo",v:1,themes:C,map:CM}),fx);fm.textContent=m;showInfo(m||"Не вдалося автоматично зберегти файл. Скористайтеся текстовим полем нижче, щоб скопіювати дані.","Збереження питань",m==="Файл збережено."?"💾":"ℹ️")};
 
   root.querySelector("[data-f=in]").onchange=e=>{
 
@@ -1252,14 +1277,14 @@ function geoMenu(msg){
 
 function chooseMapTopic(){
   const topics=[...new Set(CM.map(m=>m.topic||"Мої питання"))];
-  if(!topics.length)return geoMenu("Спочатку створіть хоча б одне питання на карті.");
+  if(!topics.length){geoMenu();showInfo("У вас ще немає власних питань на карті. Натисніть «Нове питання на карті» або створіть питання за допомогою ШІ.","Мої питання на карті","⚠️");return}
   G.innerHTML=`<div class="sh"><h2>Оберіть тему карти</h2><button class="back" id="topic-back">← Назад</button></div><p class="sub">У грі будуть лише запитання з вибраної теми.</p><div class="themes">${topics.map(topic=>`<button class="theme" data-play-topic="${esc(topic)}"><span class="ti">📍</span><b>${esc(topic)}</b><span>${CM.filter(m=>(m.topic||"Мої питання")===topic).length} запитань</span></button>`).join("")}</div>`;
   gg("#topic-back").onclick=()=>geoMenu();G.querySelectorAll("[data-play-topic]").forEach(b=>b.onclick=()=>startGeo("m",b.dataset.playTopic));
 }
 
 function startGeo(mode,topic){
 
-  if(mode=="m"&&!CM.length)return geoMenu("Спочатку створіть хоча б одне питання на карті.");
+  if(mode=="m"&&!CM.length){geoMenu();showInfo("У вас ще немає власних питань на карті. Спочатку створіть питання вручну або за допомогою ШІ.","Мої питання на карті","⚠️");return}
 
   const pool=mode=="m"?CM.filter(m=>(m.topic||"Мої питання")===(topic||"Мої питання")).map(m=>({k:"m",n:m.n,c:m.c,x:m.x,y:m.y,r:m.r})):POOL.filter(p=>mode=="ua"?(p.ua||p.only):(!p.only&&(mode=="mix"||p.k==mode)));
 
