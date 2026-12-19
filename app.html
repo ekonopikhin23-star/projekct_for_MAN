@@ -378,6 +378,48 @@ html[data-skin=xp] .pack{border-width:1px;border-left-width:6px;border-radius:4p
 
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
+
+/* Помітні кнопки експорту та імпорту власних питань */
+.row > button[data-f="out"],
+.row > .filelb{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:48px;
+  padding:12px 18px;
+  border:2px solid #124b91;
+  border-radius:12px;
+  background:linear-gradient(180deg,#3b8cff 0%,#1558c8 100%);
+  color:#fff;
+  font-weight:800;
+  text-shadow:0 1px 1px #092d67;
+  box-shadow:0 3px 0 #0b397c,0 4px 10px #124b9133;
+}
+.row > .filelb{
+  border-color:#17613b;
+  background:linear-gradient(180deg,#39bd79 0%,#16834e 100%);
+  box-shadow:0 3px 0 #105b35,0 4px 10px #17613b33;
+}
+.row > button[data-f="out"]:hover,
+.row > .filelb:hover{
+  filter:brightness(1.09);
+  transform:translateY(-1px);
+}
+.row > button[data-f="out"]:active,
+.row > .filelb:active{
+  transform:translateY(1px);
+  box-shadow:0 1px 0 #0b397c;
+}
+.row > button[data-f="out"]:focus-visible,
+.row > .filelb:focus-within{
+  outline:3px solid #ffbf3f;
+  outline-offset:3px;
+}
+@media(max-width:640px){
+  .row > button[data-f="out"],
+  .row > .filelb{flex:1 1 100%;width:100%}
+}
+
 </style>
 
 </head>
