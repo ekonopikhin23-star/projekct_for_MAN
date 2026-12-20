@@ -379,58 +379,20 @@ html[data-skin=xp] .pack{border-width:1px;border-left-width:6px;border-radius:4p
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 
-/* Помітні кнопки експорту та імпорту власних питань */
-.row > button[data-f="out"],
-.row > .filelb{
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  min-height:48px;
-  padding:12px 18px;
-  border:2px solid #124b91;
-  border-radius:12px;
-  background:linear-gradient(180deg,#3b8cff 0%,#1558c8 100%);
-  color:#fff;
-  font-weight:800;
-  text-shadow:0 1px 1px #092d67;
-  box-shadow:0 3px 0 #0b397c,0 4px 10px #124b9133;
+/* Нейтральні кнопки роботи з файлами та помітні кнопки видалення */
+.row > button[data-f="out"], .row > .filelb{
+  background:var(--card);color:var(--ink);border:2px solid var(--line);
+  box-shadow:none;text-shadow:none;font-weight:600;
 }
-.row > .filelb{
-  border-color:#17613b;
-  background:linear-gradient(180deg,#39bd79 0%,#16834e 100%);
-  box-shadow:0 3px 0 #105b35,0 4px 10px #17613b33;
+.row > button[data-f="out"]:hover, .row > .filelb:hover{background:var(--bg);filter:none}
+.danger-btn{
+  background:#c62828!important;color:#fff!important;border:2px solid #8e1717!important;
+  font-weight:800!important;text-shadow:0 1px 1px #641010;
+  box-shadow:0 2px 0 #791515,0 3px 8px #7d171733!important;
 }
-.row > button[data-f="out"]:hover,
-.row > .filelb:hover{
-  filter:brightness(1.09);
-  transform:translateY(-1px);
-}
-.row > button[data-f="out"]:active,
-.row > .filelb:active{
-  transform:translateY(1px);
-  box-shadow:0 1px 0 #0b397c;
-}
-.row > button[data-f="out"]:focus-visible,
-.row > .filelb:focus-within{
-  outline:3px solid #ffbf3f;
-  outline-offset:3px;
-}
-@media(max-width:640px){
-  .row > button[data-f="out"],
-  .row > .filelb{flex:1 1 100%;width:100%}
-}
-
-
-/* Центровані інформаційні повідомлення у стилі Windows XP */
-.info-modal{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;background:#07182799}
-.info-window{width:min(390px,100%);background:#ece9d8;color:#111;border:2px solid #2456a6;border-radius:7px;box-shadow:0 14px 42px #0008;font:13px Tahoma,Verdana,sans-serif;overflow:hidden}
-.info-title{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;color:#fff;font-weight:bold;background:linear-gradient(90deg,#0755b5,#3c8de8)}
-.info-title button{width:23px;height:21px;padding:0;border:1px solid #fff;background:#d8e7f8;color:#123;font-weight:bold;line-height:16px}
-.info-body{display:flex;align-items:flex-start;gap:13px;padding:20px 17px 16px;line-height:1.5}
-.info-icon{font-size:30px;line-height:1}
-.info-actions{display:flex;justify-content:center;padding:0 15px 16px}
-.info-actions button{min-width:82px;padding:5px 18px;border:1px solid #315b9b;border-radius:3px;background:linear-gradient(#fff,#dce7f5);color:#111;font:13px Tahoma,Verdana,sans-serif;box-shadow:inset 0 0 0 1px #fff}
-.info-actions button:focus-visible{outline:2px solid #175fc2;outline-offset:2px}
+.danger-btn:hover{background:#a91f1f!important;filter:brightness(1.05)}
+.danger-btn:focus-visible{outline:3px solid #ffbf3f;outline-offset:3px}
+.danger-btn:active{transform:translateY(1px)}
 
 </style>
 
@@ -811,16 +773,16 @@ function editor(ci){
 
     <td class="ic">${r[5]?`<img class="th" src="${r[5]}" alt="Малюнок"><button class="back" data-ri="${y}" aria-label="Прибрати малюнок">✕</button>`:`<label class="imgb">🖼 Малюнок<input type="file" accept="image/*" hidden data-im="${y}"></label>`}</td>
 
-    <td><button class="back" data-d="${y}" aria-label="Видалити рядок ${y+1}">✕</button></td></tr>`).join("")}</tbody></table></div></div>
+    <td><button class="back danger-btn" data-d="${y}" aria-label="Видалити рядок ${y+1}">✕</button></td></tr>`).join("")}</tbody></table></div></div>
 
-    <div class="row"><button class="btn ghost" id="ar">＋ Додати рядок</button><button class="btn ghost" id="pt">Вставити з таблиці</button><button class="btn ghost" id="excel-template">📥 Шаблон для Excel</button><label class="btn ghost filelb">📤 Імпортувати CSV<input type="file" id="csv-in" accept=".csv,text/csv" hidden></label><button class="btn ghost" id="cv">Таблиця у CSV</button></div>
+    <div class="row"><button class="btn ghost" id="ar">＋ Додати рядок</button><button class="btn ghost" id="pt">Вставити з таблиці</button><button class="btn ghost" id="excel-template">📥 Шаблон для Excel</button><label class="btn ghost filelb">📤 Імпортувати CSV<input type="file" id="csv-in" accept=".csv,text/csv" hidden></label><button class="btn ghost" id="cv">Вивантажити таблицю CSV</button></div>
     <p class="sub">Шаблон відкривається в Excel. Заповни колонки та збережи файл у форматі CSV UTF-8, щоб імпортувати його назад.</p>
 
     ${ed.paste?`<div class="f" style="margin-top:12px"><label for="pa">Скопіюйте клітинки з Excel або Google Таблиць і вставте сюди. Колонки: питання, правильна відповідь, хибні відповіді.</label><textarea id="pa" rows="5"></textarea><div><button class="btn" id="po">Додати в таблицю</button></div></div>`:""}
 
     <div class="fx"></div><div class="react err" id="em" role="alert">${ed.msg}</div>
 
-    <div class="row" style="margin-top:4px"><button class="btn" id="sv">Зберегти тему</button>${ci!=null?`<button class="btn ghost" id="dl">${ed.sure?"Точно видалити?":"Видалити тему"}</button>`:""}</div></section>`;
+    <div class="row" style="margin-top:4px"><button class="btn" id="sv">Зберегти тему</button>${ci!=null?`<button class="btn danger-btn" id="dl">${ed.sure?"Точно видалити?":"Видалити тему"}</button>`:""}</div></section>`;
 
     qq("#bk").onclick=()=>themes();
 
@@ -1390,7 +1352,7 @@ function mapEd(i){
 
     <div class="react err" id="em" role="alert">${ed.msg}</div>
 
-    <div class="row"><button class="btn" id="sv2">Зберегти питання</button>${i!=null?`<button class="btn ghost" id="dl">${ed.sure?"Точно видалити?":"Видалити питання"}</button>`:""}</div></section>`;
+    <div class="row"><button class="btn" id="sv2">Зберегти питання</button>${i!=null?`<button class="btn danger-btn" id="dl">${ed.sure?"Точно видалити?":"Видалити питання"}</button>`:""}</div></section>`;
 
     const M=mapInit((lon,lat)=>{ed.x=lon;ed.y=lat;M.terr(lon,lat,ed.r);return true});
 
@@ -1465,7 +1427,7 @@ function grid(){
   g.innerHTML=L.map((p,i)=>{const status=p.status=="approved"?"Опубліковано":p.status=="rejected"?"Відхилено":"На модерації";
     return `<article class="pack" style="--c:${okc(p.color)}"><div class="ph">${esc(String(p.icon||"📚").slice(0,8))}</div>
     <div class="pb"><b>${esc(String(p.title||"Без назви").slice(0,40))}</b><small>${p.kind=="map"?"Питання на карті":"Тема квізу"} · ${+p.n||0} пит. · ${status}${p.author?" · "+esc(p.author):""}</small><p>${esc(String(p.desc||"").slice(0,120))}</p></div>
-    <div class="pa"><button class="btn sm" data-a="${i}">＋ Додати до моїх</button>${p.isMine?`<button class="btn ghost sm" data-del="${i}">Видалити</button>`:""}</div></article>`}).join("");
+    <div class="pa"><button class="btn sm" data-a="${i}">＋ Додати до моїх</button>${p.isMine?`<button class="btn danger-btn sm" data-del="${i}">Видалити</button>`:""}</div></article>`}).join("");
   g.onclick=async e=>{
     const del=e.target.closest("[data-del]");
     if(del){
